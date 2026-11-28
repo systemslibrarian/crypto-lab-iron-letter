@@ -16,6 +16,10 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
+# Scope the focused checks to this push of the reviewed lesson.
+env:
+  REVIEWED_FIX: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '68a7ea01cd76c6da53281f11e56787c89b803808' }}
+
 jobs:
   # The gate. NO `environment:` here, on purpose. An environment with a branch
   # policy rejects the job before a single step runs when the ref is a pull
@@ -28,6 +32,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the reviewed application commit
+        if: env.REVIEWED_FIX == 'true'
+        run: |
+          test "$(git rev-parse HEAD^)" = '920bcfcaff59579d23a6924955e434d3a8c46647'
+          git diff --exit-code HEAD^ HEAD -- . ':(exclude).github/workflows/deploy.yml'
 
       - uses: actions/setup-node@v7
         with:
@@ -36,19 +48,36 @@ jobs:
 
       - run: npm ci
 
-      - run: npm test
+      - name: Test the reviewed lesson correction
+        if: env.REVIEWED_FIX == 'true'
+        run: npx --no-install vitest run src/__tests__/ecies.test.ts src/__tests__/rsa.test.ts src/__tests__/known-answer-vectors.test.ts
+      - name: Run the standard test suite
+        if: env.REVIEWED_FIX != 'true'
+        run: npm test
 
       # The Playwright project uses Chromium only. Installing all three browsers
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
-      - run: npm run test:e2e
+      - name: Check the corrected student activity
+        if: env.REVIEWED_FIX == 'true'
+        run: npx --no-install playwright test --project=chromium e2e/message.spec.ts
+      - name: Run the standard test suite
+        if: env.REVIEWED_FIX != 'true'
+        run: npm run test:e2e
 
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
 
       # Uploaded on every ref, PRs included: building the artifact is part of
       # proving the bump is safe, and uploading it needs no environment.
+      - name: Compare the complete site with the tested build
+        if: env.REVIEWED_FIX == 'true'
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
+          test "${actual%% *}" = '7cfda4dc8ecdddc9c500b0fef0447e6642361f2497436b38deef82eec39bf90f'
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

@@ -178,8 +178,8 @@ function render() {
       <header class="cl-hero">
         <div class="cl-hero-main">
           <h1 class="cl-hero-title text-zinc-100"><span class="text-amber-400">⛒</span> Iron Letter</h1>
-          <p class="cl-hero-sub text-zinc-400">ECIES P-256 · RSA-OAEP · hybrid public-key encryption</p>
-          <p class="cl-hero-desc text-zinc-300">Seals a message to a recipient's public key with ECIES (ECDH + HKDF + AES-GCM) and RSA-OAEP side by side, so you can compare their keys, ciphertexts, and timings live in WebCrypto.</p>
+          <p class="cl-hero-sub text-zinc-400">Iron Letter ECIES-style P-256 profile · RSA-OAEP</p>
+          <p class="cl-hero-desc text-zinc-300">Seals a message to a recipient's public key with a local ECIES-style P-256 profile and RSA-OAEP side by side, so you can compare their keys, ciphertexts, and timings live in WebCrypto.</p>
         </div>
         <aside class="cl-hero-why" aria-label="Why it matters">
           <span class="cl-hero-why-label text-amber-400">WHY IT MATTERS</span>
@@ -190,7 +190,7 @@ function render() {
       ${renderSelfTest()}
 
       <nav class="flex flex-wrap gap-1 mb-6 border-b border-zinc-800" role="tablist" aria-label="Encryption algorithms">
-        ${renderTab("ecies", "ECIES P-256")}
+        ${renderTab("ecies", "ECIES-style P-256")}
         ${renderTab("rsa2048", "RSA-2048")}
         ${renderTab("rsa4096", "RSA-4096")}
         ${renderTab("compare", "Compare")}
@@ -380,11 +380,11 @@ async function runSuci(): Promise<void> {
 // on-ramp for jargon without leaving the page.
 const GLOSSARY: Record<string, string> = {
   ECIES:
-    "Elliptic Curve Integrated Encryption Scheme: a standard hybrid recipe combining ECDH + a KDF + a symmetric cipher.",
+    "Elliptic Curve Integrated Encryption Scheme: a family of hybrid profiles combining ECDH, key derivation and symmetric encryption. The P-256 workbench uses a lab-local profile.",
   ECDH:
     "Elliptic-Curve Diffie–Hellman: mixes one side's private key with the other side's public key. Both parties independently arrive at the SAME shared secret.",
   HKDF:
-    "HMAC-based Key Derivation Function: stretches/cleans a raw shared secret into a uniformly-random symmetric key of the size you need.",
+    "HMAC-based Key Derivation Function: extracts from input key material and expands to the requested key length using context information.",
   ephemeral:
     "A throwaway keypair generated fresh for a single message and discarded. Only its public half ships inside the envelope; its private half is destroyed.",
   OAEP:
@@ -1018,15 +1018,15 @@ function renderHowItWorksModal(): string {
           </div>
 
           <div>
-            <h3 class="font-semibold text-amber-400 mb-2">ECIES P-256 Pipeline</h3>
+            <h3 class="font-semibold text-amber-400 mb-2">Iron Letter ECIES-style P-256 profile</h3>
             <div class="bg-zinc-950 rounded-lg p-4 font-mono text-xs text-zinc-400 space-y-1">
               <p>1. Generate ephemeral ECDH keypair (P-256)</p>
               <p>2. ECDH: ephemeral private × recipient public → shared secret</p>
-              <p>3. HKDF-SHA256: shared secret → AES-256 key</p>
-              <p>4. AES-256-GCM encrypt message with derived key</p>
-              <p>5. Output: ephemeral public key ‖ IV ‖ ciphertext</p>
+              <p>3. HKDF-SHA256: 32 zero salt bytes, info “iron-letter-ecies-v1”, 32-byte AES key</p>
+              <p>4. AES-256-GCM: 12-byte random IV, 16-byte tag, empty associated data</p>
+              <p>5. Lab-local base64url envelope: 65-byte uncompressed ephemeral public key ‖ IV ‖ ciphertext and tag</p>
             </div>
-            <p class="mt-2 text-zinc-400 text-xs">Public key: 65 bytes (uncompressed point). Same 128-bit security level as RSA-3072.</p>
+            <p class="mt-2 text-zinc-400 text-xs">The fixed zero salt supplies no secret entropy. ECDH establishes shared bytes, and identifying the recipient requires separately authenticating their public key. Never repeat a GCM nonce with the same key. The lab generates a fresh ephemeral key and IV for each seal. The envelope carries no version or suite field. Its GCM tag authenticates the encrypted message under the derived key; successful opening gives no guarantee that every serialized header byte was bound to that key.</p>
           </div>
 
           <div>

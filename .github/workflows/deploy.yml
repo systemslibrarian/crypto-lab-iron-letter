@@ -18,7 +18,7 @@ concurrency:
 
 # Scope the focused checks to this push of the reviewed lesson.
 env:
-  REVIEWED_FIX: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '68a7ea01cd76c6da53281f11e56787c89b803808' }}
+  REVIEWED_FIX: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '3c1eccecb1fcb76935525bcda1c068c9bdc3f7ce' }}
 
 jobs:
   # The gate. NO `environment:` here, on purpose. An environment with a branch
@@ -38,8 +38,11 @@ jobs:
       - name: Verify the reviewed application commit
         if: env.REVIEWED_FIX == 'true'
         run: |
-          test "$(git rev-parse HEAD^)" = '920bcfcaff59579d23a6924955e434d3a8c46647'
-          git diff --exit-code HEAD^ HEAD -- . ':(exclude).github/workflows/deploy.yml'
+          test "$(git rev-parse HEAD^)" = '3c1eccecb1fcb76935525bcda1c068c9bdc3f7ce'
+          test "$(git diff --name-only HEAD^ HEAD -- . ':(exclude).github/workflows/deploy.yml' | LC_ALL=C sort)" = "$(printf '%s\n' README.md e2e/student-review.spec.ts src/main.ts)"
+          test "$(git hash-object README.md)" = '889f61b1146edef299d6d53ebd88cb6c10674db9'
+          test "$(git hash-object e2e/student-review.spec.ts)" = '0010bc846bba550e375f8f1223940ba5407b920a'
+          test "$(git hash-object src/main.ts)" = '56ff311879e94e1747c42f09b54fdbd807949cbe'
 
       - uses: actions/setup-node@v7
         with:
@@ -59,9 +62,13 @@ jobs:
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
+      - name: Build the reviewed site for production
+        if: env.REVIEWED_FIX == 'true'
+        run: npm run build
+
       - name: Check the corrected student activity
         if: env.REVIEWED_FIX == 'true'
-        run: npx --no-install playwright test --project=chromium e2e/message.spec.ts
+        run: npx --no-install playwright test --project=chromium e2e/message.spec.ts e2e/student-review.spec.ts
       - name: Run the standard test suite
         if: env.REVIEWED_FIX != 'true'
         run: npm run test:e2e
@@ -77,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
-          test "${actual%% *}" = '7cfda4dc8ecdddc9c500b0fef0447e6642361f2497436b38deef82eec39bf90f'
+          test "${actual%% *}" = 'de5f6ba1deffa17172b3e8954198269526722700920c34a2784519d96b2f4c3b'
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

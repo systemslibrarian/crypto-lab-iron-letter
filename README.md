@@ -2,9 +2,28 @@
 
 ## What It Is
 
-Iron Letter is a browser-based demo of ECIES P-256 and RSA-OAEP hybrid encryption built on the Web Crypto API. ECIES P-256 combines ECDH, HKDF-SHA256, and AES-256-GCM, while RSA-2048 and RSA-4096 use RSA-OAEP to wrap an AES-256-GCM content key. The problem it solves is public-key message sealing, where anyone can encrypt to a recipient but only the matching private key can decrypt. This is an asymmetric security model, with symmetric AES used inside each hybrid envelope for message confidentiality and integrity.
+Iron Letter is a browser-based demo of a lab-local ECIES-style P-256 profile and RSA-OAEP hybrid encryption built on Web Crypto. The Iron Letter profile combines ECDH, HKDF-SHA256 and AES-256-GCM, while RSA-2048 and RSA-4096 use RSA-OAEP to wrap an AES-256-GCM content key. The problem it solves is public-key message sealing, where anyone can encrypt to a recipient but only the matching private key can decrypt. This is an asymmetric security model, with symmetric AES used inside each hybrid envelope for message confidentiality and integrity.
 
 Bob’s successful open shows that the envelope authenticated under the derived content key. Anyone with Bob’s public key can seal a fresh letter to him. To identify the sender, a messaging protocol also needs evidence tied to the sender’s identity. The P-256 and RSA message envelopes use lab-local byte layouts. Use only generated teaching keys in the private-key export controls.
+
+### Iron Letter ECIES-style P-256 profile
+
+The message-sealing profile uses a fresh P-256 ephemeral key and Web Crypto
+point import. ECDH returns 32 bytes. HKDF-SHA256 uses 32 zero salt bytes, ASCII
+info `iron-letter-ecies-v1`, and a 32-byte AES key output. The fixed salt is
+public and supplies no secret entropy. AES-256-GCM uses a random 12-byte IV,
+an empty associated-data input and a 16-byte tag. Never repeat a GCM nonce
+with the same key. Fresh per-envelope key material reduces cross-message IV
+collision coupling. Sound randomness and key handling remain necessary.
+
+The lab-local base64url encoding is the 65-byte uncompressed ephemeral public
+key, then the IV, then ciphertext and tag. It carries no version or suite field
+and makes no interoperability claim. In this profile the exact encoded
+ephemeral and recipient public keys are not bound into HKDF info or GCM
+associated data. The authentication result is scoped to the encrypted message
+under the derived key. ECDH on its own does not authenticate either party.
+See [RFC 5869 §§2–3](https://www.rfc-editor.org/rfc/rfc5869.html) and
+[NIST SP 800-38D §§7–8](https://csrc.nist.gov/pubs/sp/800/38/d/final).
 
 The separate **5G identity** tab applies the same broad public-key idea to a different and specifically defined job: concealing the subscriber digits of an IMSI-based permanent subscriber identifier before 5G authentication. It runs ECIES **Profile A** with fresh X25519, ANSI X9.63 KDF/SHA-256, AES-128-CTR, and an eight-byte HMAC-SHA-256 tag. These are not the P-256/HKDF/AES-GCM parameters of Iron Letter's message-sealing workbench. The field display distinguishes protected MSIN from clear home-network and routing information, then compares Profile A with the null scheme and an emergency Identity Response. It models the identity-concealment step, not a complete 5G NAS encoder or a conformant mobile-network implementation.
 
@@ -28,7 +47,7 @@ In the 5G identity tab, enter synthetic subscriber digits and choose Profile A o
 
 ## What Can Go Wrong
 
-- Nonce/IV reuse in AES-256-GCM breaks both confidentiality and authentication, so each message needs a fresh, unique nonce.
+- A GCM nonce must be unique for a given key. The lab generates a random IV and a fresh ephemeral key for each P-256 envelope.
 - Encrypting to an unauthenticated public key invites a man-in-the-middle who substitutes their own key — the recipient's key must be bound to a verified identity. The ECIES tab lets you mount this attack for real and then watch a signature check defeat it.
 - Public-key encryption alone provides no sender authentication; anyone can encrypt to a recipient, so a separate signature is needed to prove origin.
 - ECIES and RSA-OAEP depend on matching curve/KDF/AEAD and padding parameters between sender and recipient — a mismatch causes decryption failure or weakened security.

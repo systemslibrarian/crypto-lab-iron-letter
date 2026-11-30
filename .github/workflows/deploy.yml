@@ -18,7 +18,7 @@ concurrency:
 
 # Scope the focused checks to this push of the reviewed lesson.
 env:
-  REVIEWED_FIX: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '3c1eccecb1fcb76935525bcda1c068c9bdc3f7ce' }}
+  REVIEWED_FIX: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '1e84788880758b278ebaae45ebde6397a395f9bd' }}
 
 jobs:
   # The gate. NO `environment:` here, on purpose. An environment with a branch
@@ -38,11 +38,10 @@ jobs:
       - name: Verify the reviewed application commit
         if: env.REVIEWED_FIX == 'true'
         run: |
-          test "$(git rev-parse HEAD^)" = '3c1eccecb1fcb76935525bcda1c068c9bdc3f7ce'
-          test "$(git diff --name-only HEAD^ HEAD -- . ':(exclude).github/workflows/deploy.yml' | LC_ALL=C sort)" = "$(printf '%s\n' README.md e2e/student-review.spec.ts src/main.ts)"
-          test "$(git hash-object README.md)" = '889f61b1146edef299d6d53ebd88cb6c10674db9'
-          test "$(git hash-object e2e/student-review.spec.ts)" = '0010bc846bba550e375f8f1223940ba5407b920a'
-          test "$(git hash-object src/main.ts)" = '56ff311879e94e1747c42f09b54fdbd807949cbe'
+          test "$(git rev-parse HEAD^)" = '1e84788880758b278ebaae45ebde6397a395f9bd'
+          test "$(git diff --name-only HEAD^ HEAD -- . ':(exclude).github/workflows/deploy.yml' | LC_ALL=C sort)" = "$(printf '%s\n' e2e/student-review.spec.ts src/main.ts)"
+          test "$(git hash-object e2e/student-review.spec.ts)" = 'fea318b2f29608f24a37cb41474bd9058c31f798'
+          test "$(git hash-object src/main.ts)" = '82242386ca6fd444053feedaea48817fd006a4d1'
 
       - uses: actions/setup-node@v7
         with:
@@ -84,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)
-          test "${actual%% *}" = 'de5f6ba1deffa17172b3e8954198269526722700920c34a2784519d96b2f4c3b'
+          test "${actual%% *}" = 'd85055cbed72c74168ac066ace12aaf7e83a5a51b68c94c7ecd981ba9599b016'
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

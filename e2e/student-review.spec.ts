@@ -15,3 +15,33 @@ test('student review: the P-256 envelope is a local profile', async ({ page }) =
     .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(result.violations).toEqual([]);
 });
+
+test('student review: rejected operations retire prior results', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('./');
+  await page.locator('#btn-keygen').click();
+  await expect(page.locator('#seal-recipient-pk')).not.toHaveValue('');
+  await page.locator('#seal-message').fill('Library notice');
+  await page.locator('#btn-seal').click();
+  const ciphertext = page.locator('#open-ciphertext');
+  const result = page.locator('#open-result');
+  await expect(ciphertext).not.toHaveValue('');
+  await page.locator('#btn-open').click();
+  await expect(result).toContainText('Library notice');
+
+  await ciphertext.fill('');
+  await expect(result).toBeHidden();
+  await page.locator('#btn-open').click();
+  await expect(result).toContainText('Open rejected');
+  await expect(result).not.toContainText('Library notice');
+
+  await page.locator('#btn-seal').click();
+  const error = page.getByRole('alert');
+  await expect(error).toContainText('Enter a recipient public key and a message to seal.');
+  await expect(page.locator('#btn-copy-ct')).toHaveCount(0);
+  await expect(ciphertext).toHaveValue('');
+  await expect(result).toBeHidden();
+  const scan = await new AxeBuilder({ page }).include('[role="alert"]')
+    .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+});

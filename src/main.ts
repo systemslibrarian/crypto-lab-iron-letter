@@ -837,9 +837,9 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
           ${
             s.ciphertext
               ? `
-            <div class="mt-3">
+            <div id="seal-output" class="mt-3">
               <div class="flex items-center justify-between mb-1">
-                <div class="text-xs text-zinc-400">Sealed envelope (${m.ciphertextSizeBytes} bytes) — ${m.encryptTimeMs.toFixed(1)}ms</div>
+                <div class="text-xs text-zinc-400">Last successful seal (${m.ciphertextSizeBytes} bytes) — ${m.encryptTimeMs.toFixed(1)}ms</div>
                 <button id="btn-copy-ct" aria-label="Copy ciphertext to clipboard" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                   <span aria-hidden="true">📋</span> Copy
                 </button>
@@ -1157,6 +1157,11 @@ function bindEvents() {
     render();
   });
 
+  // Clear the verdict when either input no longer matches the result.
+  for (const id of ["open-privkey", "open-ciphertext"]) {
+    document.getElementById(id)?.addEventListener("input", clearOpenResult);
+  }
+
   // Open
   document.getElementById("btn-open")?.addEventListener("click", async (e) => {
     await withBusy(e.currentTarget as HTMLButtonElement, "Opening…", () => doOpen(algo));
@@ -1307,6 +1312,12 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
 async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
   const s = state[algo];
   s.sealStatus = null;
+  s.ciphertext = "";
+  s.metrics.ciphertextSizeBytes = 0;
+  s.metrics.encryptTimeMs = 0;
+  s.metrics.decryptTimeMs = 0;
+  document.getElementById("seal-output")?.remove();
+  clearOpenResult();
   const recipientPkB64 = (document.getElementById("seal-recipient-pk") as HTMLInputElement).value.trim();
   const message = (document.getElementById("seal-message") as HTMLTextAreaElement).value;
 
@@ -1342,10 +1353,20 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
 
 async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   const s = state[algo];
-  const privKeyB64 = (document.getElementById("open-privkey") as HTMLInputElement).value.trim();
-  const ctText = (document.getElementById("open-ciphertext") as HTMLTextAreaElement).value.trim();
+  const keyInput = document.getElementById("open-privkey") as HTMLInputElement;
+  const ciphertextInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement;
+  const privKeyB64 = keyInput.value.trim();
+  const ctText = ciphertextInput.value.trim();
+  const stillCurrent = () => keyInput.isConnected
+    && keyInput.value.trim() === privKeyB64
+    && ciphertextInput.value.trim() === ctText;
 
-  if (!privKeyB64 || !ctText) return;
+  clearOpenResult();
+  s.metrics.decryptTimeMs = 0;
+  if (!privKeyB64 || !ctText) {
+    showResultMessage("Enter a private key and a sealed envelope to open.", true, "Open rejected");
+    return;
+  }
 
   try {
     let plaintext: Uint8Array;
@@ -1362,14 +1383,14 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
       ({ result: plaintext, timeMs } = await measure(() => rsa.open(privKey, envelope)));
     }
 
+    if (!stillCurrent()) return;
     s.metrics.decryptTimeMs = timeMs;
 
     const decoded = new TextDecoder("utf-8", { ignoreBOM: true }).decode(plaintext);
     showResultMessage(decoded, false, `Decrypted Message — ${timeMs.toFixed(1)}ms`);
   } catch (e) {
     const messageText = e instanceof Error ? e.message : "Decryption failed.";
-    announce(messageText);
-    showResultMessage(messageText, true);
+    if (stillCurrent()) showResultMessage(messageText, true, "Open rejected");
   }
 }
 
@@ -1547,6 +1568,12 @@ function bindGlobalListeners() {
   });
 
   globalListenersBound = true;
+}
+
+function clearOpenResult() {
+  document.getElementById("open-result")?.classList.add("hidden");
+  const plaintext = document.getElementById("open-plaintext");
+  if (plaintext) plaintext.textContent = "";
 }
 
 function showResultMessage(message: string, isError: boolean, label = "Decrypted Message") {

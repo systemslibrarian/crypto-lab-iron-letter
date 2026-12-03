@@ -28,20 +28,22 @@ export async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; tim
 }
 
 /**
- * Run `fn` `iterations` times and report the mean wall-clock time per call.
- * Single performance.now() samples are noisy; averaging gives a stable,
- * trustworthy number for the side-by-side comparison.
+ * Time independent calls in one browser run and retain the last result.
  */
 export async function measureAverage<T>(
   fn: () => Promise<T>,
   iterations: number
-): Promise<{ result: T; timeMs: number; iterations: number }> {
-  if (iterations < 1) throw new Error("iterations must be >= 1");
+): Promise<{ result: T; timeMs: number; iterations: number; medianMs: number; minMs: number; maxMs: number }> {
+  if (!Number.isInteger(iterations) || iterations < 1) throw new Error("iterations must be a positive integer");
   let result!: T;
-  const start = performance.now();
+  const samples: number[] = [];
   for (let i = 0; i < iterations; i++) {
-    result = await fn();
+    const sample = await measure(fn);
+    result = sample.result;
+    samples.push(sample.timeMs);
   }
-  const timeMs = (performance.now() - start) / iterations;
-  return { result, timeMs, iterations };
+  const timeMs = samples.reduce((total, sample) => total + sample, 0) / iterations;
+  samples.sort((a, b) => a - b);
+  const medianMs = (samples[Math.floor((iterations - 1) / 2)]! + samples[Math.floor(iterations / 2)]!) / 2;
+  return { result, timeMs, iterations, medianMs, minMs: samples[0]!, maxMs: samples[iterations - 1]! };
 }

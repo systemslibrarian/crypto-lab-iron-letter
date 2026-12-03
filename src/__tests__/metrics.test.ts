@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { emptyMetrics, measure, measureAverage } from "../crypto/metrics";
 
 describe("metrics", () => {
@@ -44,5 +44,17 @@ describe("metrics", () => {
 
   it("measureAverage rejects iteration counts below 1", async () => {
     await expect(measureAverage(async () => 1, 0)).rejects.toThrow(/iterations/);
+  });
+
+  it("reports the median and observed range alongside the mean", async () => {
+    const clock = vi.spyOn(performance, "now");
+    [0, 9, 9, 10, 10, 13, 13, 15].forEach((value) => clock.mockReturnValueOnce(value));
+    try {
+      expect(await measureAverage(async () => "value", 4)).toEqual({
+        result: "value", iterations: 4, timeMs: 3.75, medianMs: 2.5, minMs: 1, maxMs: 9,
+      });
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

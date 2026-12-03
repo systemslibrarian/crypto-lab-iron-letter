@@ -97,7 +97,7 @@ const mitm: { message: string; tamper: boolean; run: MitmRun | null } = {
   run: null,
 };
 
-// Number of iterations the Compare benchmark averages encrypt/decrypt over.
+// Number of samples per Seal and Open operation in the Compare benchmark.
 const BENCH_ITERATIONS = 25;
 const BENCH_MESSAGE = new TextEncoder().encode(
   "Iron Letter benchmark — the quick brown fox jumps over the lazy dog."
@@ -118,7 +118,19 @@ const SECURITY_BITS: Record<"ecies" | "rsa2048" | "rsa4096", number> = {
   rsa2048: 112,
   rsa4096: 140,
 };
+type Algorithm = keyof typeof state;
+type BatchTiming = Pick<Awaited<ReturnType<typeof measureAverage>>, "medianMs" | "minMs" | "maxMs">;
+interface BenchmarkResult {
+  keygenTimeMs: number;
+  publicKeySizeBytes: number;
+  privateKeySizeBytes: number;
+  ciphertextSizeBytes: number;
+  seal: BatchTiming;
+  open: BatchTiming;
+}
+let benchmarkResults: Record<Algorithm, BenchmarkResult> | null = null;
 let benchmarkRunning = false;
+let benchmarkFailed = false;
 
 type SuciScenario = "profile-a" | "null" | "emergency";
 const suci: {
@@ -188,7 +200,7 @@ function render() {
         </aside>
       </header>
 
-      ${renderSelfTest()}
+      <div id="self-test-status">${renderSelfTest()}</div>
 
       <nav class="flex flex-wrap gap-1 mb-6 border-b border-zinc-800" role="tablist" aria-label="Encryption algorithms">
         ${renderTab("ecies", "ECIES-style P-256")}
@@ -211,7 +223,7 @@ function render() {
           How It Works
         </button>
         <p class="text-xs text-zinc-400 mt-2">
-          All cryptography runs locally via WebCrypto. Private keys never leave your browser.
+          Cryptographic operations run locally in WebCrypto. The workbench lets you reveal classroom private keys.
         </p>
         <p class="text-xs text-zinc-400 mt-2">
           Related demos:
@@ -784,6 +796,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
               <div class="text-xs text-zinc-400 block mb-1"><span class="text-sky-300 font-semibold">Alice's</span> Private Key (${m.privateKeySizeBytes} bytes, ${term("PKCS8")})</div>
               <details>
                 <summary class="min-h-[44px] flex items-center text-xs text-zinc-400 cursor-pointer hover:text-zinc-300">Reveal private key</summary>
+                <p class="text-xs text-zinc-300">This exportable classroom key is held in the browser. Copying it into a URL or log can expose it. Browser scripts and extensions can also expose it.</p>
                 <div class="font-mono text-xs text-red-400 bg-zinc-950 p-3 rounded-lg break-all mt-1 max-h-24 overflow-y-auto" tabindex="0" role="region" aria-label="Alice's private key value">${escapeHtml(s.privateKeyB64)}</div>
               </details>
             </div>
@@ -915,7 +928,8 @@ function renderCompare(): string {
   const algos: ("ecies" | "rsa2048" | "rsa4096")[] = ["ecies", "rsa2048", "rsa4096"];
   const labels = { ecies: "ECIES P-256", rsa2048: "RSA-2048", rsa4096: "RSA-4096" };
 
-  const hasData = algos.some((a) => state[a].publicKeyB64);
+  const metrics = (a: Algorithm) => benchmarkResults?.[a] ?? state[a].metrics;
+  const hasData = benchmarkResults !== null || algos.some((a) => state[a].publicKeyB64);
 
   return `
     <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
@@ -927,7 +941,11 @@ function renderCompare(): string {
         </button>
       </div>
       <p class="text-xs text-zinc-400 mb-4">
-        One click generates a keypair for each algorithm and averages encrypt/decrypt over ${BENCH_ITERATIONS} runs — no manual setup needed.
+        This browser run generates one benchmark keypair per algorithm and measures ${BENCH_ITERATIONS} sequential Seal and Open operations each.
+        These wall-clock samples vary with the browser, device and load.
+      </p>
+      <p id="benchmark-source" role="status" class="text-xs text-zinc-400 mb-4">
+        ${benchmarkRunning ? "Measuring with separate benchmark keys." : benchmarkFailed ? "Benchmark did not finish. Workbench measurements are shown when available." : benchmarkResults ? "Showing this browser’s completed benchmark run." : "Workbench measurements are shown when available."}
       </p>
       ${
         !hasData
@@ -943,12 +961,12 @@ function renderCompare(): string {
             </thead>
             <tbody class="text-zinc-300">
               ${compareRow("Security level", algos.map((a) => `~${SECURITY_BITS[a]}-bit`))}
-              ${compareRow("Keygen time", algos.map((a) => fmtMs(state[a].metrics.keygenTimeMs)))}
-              ${compareRow("Public key size", algos.map((a) => fmtBytes(state[a].metrics.publicKeySizeBytes)))}
-              ${compareRow("Private key size", algos.map((a) => fmtBytes(state[a].metrics.privateKeySizeBytes)))}
-              ${compareRow("Encrypt time", algos.map((a) => fmtMs(state[a].metrics.encryptTimeMs)))}
-              ${compareRow("Ciphertext size", algos.map((a) => fmtBytes(state[a].metrics.ciphertextSizeBytes)))}
-              ${compareRow("Decrypt time", algos.map((a) => fmtMs(state[a].metrics.decryptTimeMs)))}
+              ${compareRow(benchmarkResults ? "Keygen time (one sample)" : "Keygen time", algos.map((a) => fmtMs(metrics(a).keygenTimeMs)))}
+              ${compareRow("Public key size", algos.map((a) => fmtBytes(metrics(a).publicKeySizeBytes)))}
+              ${compareRow("Private key size", algos.map((a) => fmtBytes(metrics(a).privateKeySizeBytes)))}
+              ${compareRow(benchmarkResults ? "Seal time (median, min–max)" : "Encrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].seal) : fmtMs(state[a].metrics.encryptTimeMs)))}
+              ${compareRow("Ciphertext size", algos.map((a) => fmtBytes(metrics(a).ciphertextSizeBytes)))}
+              ${compareRow(benchmarkResults ? "Open time (median, min–max)" : "Decrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].open) : fmtMs(state[a].metrics.decryptTimeMs)))}
             </tbody>
           </table>
         </div>
@@ -961,7 +979,7 @@ function renderCompare(): string {
           not an SP 800-57 value.
         </p>
         <p class="text-xs text-zinc-300 mt-2 p-3 rounded-lg border border-amber-800 bg-zinc-950">
-          <strong class="text-amber-300">The counterintuitive takeaway:</strong> RSA-2048's far larger key (${fmtBytes(state.rsa2048.metrics.publicKeySizeBytes)})
+          <strong class="text-amber-300">The counterintuitive takeaway:</strong> RSA-2048's far larger key (${fmtBytes(metrics("rsa2048").publicKeySizeBytes)})
           is actually <em>weaker</em> (~112-bit) than ECIES P-256's 65-byte key (~128-bit). RSA's security grows only very
           slowly with key size, so bigger RSA keys buy <em>less security per byte</em> than ECC — that is why modern systems
           reach for elliptic curves.
@@ -973,8 +991,8 @@ function renderCompare(): string {
           <div class="space-y-2">
             ${algos
               .map((a) => {
-                const bytes = state[a].metrics.publicKeySizeBytes;
-                const max = Math.max(...algos.map((x) => state[x].metrics.publicKeySizeBytes), 1);
+                const bytes = metrics(a).publicKeySizeBytes;
+                const max = Math.max(...algos.map((x) => metrics(x).publicKeySizeBytes), 1);
                 const pct = (bytes / max) * 100;
                 return `
                   <div class="flex items-center gap-3" role="img" aria-label="${labels[a]}: ${bytes} bytes">
@@ -1004,6 +1022,9 @@ function compareRow(label: string, values: string[]): string {
 
 function fmtMs(ms: number): string {
   return ms ? `${ms.toFixed(1)} ms` : "—";
+}
+function fmtBatch(timing: BatchTiming): string {
+  return `${timing.medianMs.toFixed(2)} ms (${timing.minMs.toFixed(2)}–${timing.maxMs.toFixed(2)} ms)`;
 }
 function fmtBytes(b: number): string {
   return b ? `${b} B` : "—";
@@ -1468,70 +1489,49 @@ async function doMitm(authenticated: boolean) {
 async function runBenchmark() {
   if (benchmarkRunning) return;
   benchmarkRunning = true;
+  benchmarkFailed = false;
+  benchmarkResults = null;
   render();
-
-  const algos: ("ecies" | "rsa2048" | "rsa4096")[] = ["ecies", "rsa2048", "rsa4096"];
-  const labels = { ecies: "ECIES P-256", rsa2048: "RSA-2048", rsa4096: "RSA-4096" } as const;
   try {
-    for (const algo of algos) {
-      announce(`Benchmarking ${labels[algo]}…`);
-      await benchmarkAlgo(algo);
-      render(); // progressively fill the table; button stays disabled until done
-    }
-    announce("Benchmark complete.");
+    const eciesResult = await benchmarkAlgo("ecies");
+    const rsa2048 = await benchmarkAlgo("rsa2048");
+    const rsa4096 = await benchmarkAlgo("rsa4096");
+    benchmarkResults = { ecies: eciesResult, rsa2048, rsa4096 };
+  } catch {
+    benchmarkFailed = true;
   } finally {
     benchmarkRunning = false;
     render();
+    announce(benchmarkFailed ? "Benchmark did not finish." : "Benchmark complete.");
   }
 }
 
-async function benchmarkAlgo(algo: "ecies" | "rsa2048" | "rsa4096") {
-  // Keygen is the expensive, high-variance op — a single sample is honest.
-  // The benchmark measures ONE keypair (not the seal/open workbench's Alice+Bob+Eve
-  // trio) so the reported keygen time reflects a single generateKey call.
-  const s = state[algo];
+async function benchmarkAlgo(algo: Algorithm): Promise<BenchmarkResult> {
   if (algo === "ecies") {
-    const { result: kp, timeMs } = await measure(() => ecies.generateKeypair());
+    const { result: kp, timeMs: keygenTimeMs } = await measure(() => ecies.generateKeypair());
     const exported = await ecies.exportKeys(kp);
-    s.publicKey = kp.publicKey;
-    s.privateKey = kp.privateKey;
-    s.publicKeyB64 = exported.publicKeyB64;
-    s.privateKeyB64 = exported.privateKeyB64;
-    s.metrics.keygenTimeMs = timeMs;
-    s.metrics.publicKeySizeBytes = exported.publicKeyRaw.byteLength;
-    s.metrics.privateKeySizeBytes = exported.privateKeyPkcs8.byteLength;
-  } else {
-    const bits = algo === "rsa2048" ? 2048 : 4096;
-    const { result: kp, timeMs } = await measure(() => rsa.generateKeypair(bits as rsa.RsaKeySize));
-    const exported = await rsa.exportKeys(kp);
-    s.publicKey = kp.publicKey;
-    s.privateKey = kp.privateKey;
-    s.publicKeyB64 = exported.publicKeyB64;
-    s.privateKeyB64 = exported.privateKeyB64;
-    s.metrics.keygenTimeMs = timeMs;
-    s.metrics.publicKeySizeBytes = exported.publicKeySpki.byteLength;
-    s.metrics.privateKeySizeBytes = exported.privateKeyPkcs8.byteLength;
+    const { result: envelope, ...seal } = await measureAverage(() => ecies.seal(kp.publicKey, BENCH_MESSAGE), BENCH_ITERATIONS);
+    const { ephemeralPub, iv, ciphertext } = envelope;
+    const { result: _opened, ...open } = await measureAverage(() => ecies.open(kp.privateKey, envelope), BENCH_ITERATIONS);
+    return {
+      keygenTimeMs, seal, open,
+      publicKeySizeBytes: exported.publicKeyRaw.byteLength,
+      privateKeySizeBytes: exported.privateKeyPkcs8.byteLength,
+      ciphertextSizeBytes: ephemeralPub.length + iv.length + ciphertext.length,
+    };
   }
-  if (!s.publicKey || !s.privateKey) return;
-
-  if (algo === "ecies") {
-    const enc = await measureAverage(() => ecies.seal(s.publicKey!, BENCH_MESSAGE), BENCH_ITERATIONS);
-    const envelope = enc.result;
-    s.ciphertext = ecies.serializeEnvelope(envelope);
-    s.metrics.encryptTimeMs = enc.timeMs;
-    s.metrics.ciphertextSizeBytes = envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
-    const dec = await measureAverage(() => ecies.open(s.privateKey!, envelope), BENCH_ITERATIONS);
-    s.metrics.decryptTimeMs = dec.timeMs;
-  } else {
-    const keySize = algo === "rsa2048" ? 2048 : 4096;
-    const enc = await measureAverage(() => rsa.seal(s.publicKey!, BENCH_MESSAGE), BENCH_ITERATIONS);
-    const envelope = enc.result;
-    s.ciphertext = rsa.serializeEnvelope(envelope, keySize as rsa.RsaKeySize);
-    s.metrics.encryptTimeMs = enc.timeMs;
-    s.metrics.ciphertextSizeBytes = envelope.wrappedKey.length + envelope.iv.length + envelope.ciphertext.length;
-    const dec = await measureAverage(() => rsa.open(s.privateKey!, envelope), BENCH_ITERATIONS);
-    s.metrics.decryptTimeMs = dec.timeMs;
-  }
+  const bits = algo === "rsa2048" ? 2048 : 4096;
+  const { result: kp, timeMs: keygenTimeMs } = await measure(() => rsa.generateKeypair(bits));
+  const exported = await rsa.exportKeys(kp);
+  const { result: envelope, ...seal } = await measureAverage(() => rsa.seal(kp.publicKey, BENCH_MESSAGE), BENCH_ITERATIONS);
+  const { wrappedKey, iv, ciphertext } = envelope;
+  const { result: _opened, ...open } = await measureAverage(() => rsa.open(kp.privateKey, envelope), BENCH_ITERATIONS);
+  return {
+    keygenTimeMs, seal, open,
+    publicKeySizeBytes: exported.publicKeySpki.byteLength,
+    privateKeySizeBytes: exported.privateKeyPkcs8.byteLength,
+    ciphertextSizeBytes: wrappedKey.length + iv.length + ciphertext.length,
+  };
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -1631,7 +1631,7 @@ if (checkWebCrypto()) {
     selfTestState = result.ok
       ? { status: "passed", message: result.message }
       : { status: "failed", message: result.message };
-    render();
+    document.getElementById("self-test-status")!.innerHTML = renderSelfTest();
     if (!result.ok) announce(result.message);
   });
 }

@@ -1,0 +1,49 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+test("the benchmark reports its own samples and preserves the learner's letter", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto(".");
+  await expect(page.getByText("WebCrypto self-check passed")).toBeVisible();
+  await page.locator("#btn-keygen").click();
+  const alice = page.getByRole("region", { name: "Alice's public key value" });
+  await expect(alice).toBeVisible();
+  const aliceKey = await alice.textContent();
+  await page.locator("#seal-message").fill("An ordinary classroom letter");
+  await page.locator("#btn-seal").click();
+  const openInput = page.locator("#open-ciphertext");
+  await expect(openInput).not.toHaveValue("");
+  const envelope = await openInput.inputValue();
+
+  await page.locator('[data-tab="compare"]').click();
+  await page.locator("#btn-benchmark").click();
+  await expect(page.locator("#btn-benchmark")).toBeEnabled({ timeout: 60_000 });
+
+  await page.locator('[data-tab="ecies"]').click();
+  await expect(alice).toHaveText(aliceKey!);
+  await expect(openInput).toHaveValue(envelope);
+  await page.locator("#btn-open").click();
+  await expect(page.locator("#open-plaintext")).toHaveText("An ordinary classroom letter");
+  await page.locator("summary").filter({ hasText: "Reveal private key" }).click();
+  await expect(page.getByText("This exportable classroom key is held in the browser.", { exact: false })).toBeVisible();
+
+  await page.locator('[data-tab="compare"]').click();
+  await expect(page.locator("#benchmark-source")).toContainText("completed benchmark run");
+  for (const operation of ["Seal", "Open"]) {
+    const row = page.getByRole("row").filter({ hasText: `${operation} time (median, min–max)` });
+    const values = await row.getByRole("cell").allTextContents();
+    expect(values).toHaveLength(4);
+    for (const value of values.slice(1)) {
+      const fields = /^(\d+\.\d+) ms \((\d+\.\d+)–(\d+\.\d+) ms\)$/.exec(value);
+      expect(fields).not.toBeNull();
+      const [median, min, max] = fields!.slice(1).map(Number);
+      expect(min).toBeLessThanOrEqual(median);
+      expect(median).toBeLessThanOrEqual(max);
+    }
+  }
+  const result = await new AxeBuilder({ page }).include("#tabpanel")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(result.violations).toEqual([]);
+
+});

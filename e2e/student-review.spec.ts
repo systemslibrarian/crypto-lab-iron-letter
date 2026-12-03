@@ -1,6 +1,28 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
+test('the boot self-check leaves an open lesson dialog in place', async ({ page }) => {
+  await page.addInitScript(() => {
+    const ready = new Promise<void>(resolve => {
+      window.addEventListener('finish-self-check', () => resolve(), { once: true });
+    });
+    crypto.subtle.generateKey = new Proxy(crypto.subtle.generateKey, {
+      async apply(target, receiver, args) {
+        await ready;
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  await page.goto('.');
+  await page.locator('#btn-how').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-self-check')));
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('#btn-close-modal')).toBeFocused();
+});
+
 test('student review: the P-256 envelope is a local profile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('./');

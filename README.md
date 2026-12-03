@@ -54,7 +54,7 @@ In the 5G identity tab, enter synthetic subscriber digits and choose Profile A o
 - Public-key encryption alone provides no sender authentication; anyone can encrypt to a recipient, so a separate signature is needed to prove origin.
 - ECIES and RSA-OAEP depend on matching curve/KDF/AEAD and padding parameters between sender and recipient — a mismatch causes decryption failure or weakened security.
 - Private keys generated and held in the browser are only as safe as the device and session; this demo is not a key-management system.
-- A protected SUCI does not conceal the home-network identifier or routing indicator; null-scheme output copies the identifier bytes unchanged. Identity concealment alone does not prevent every tracking technique or authenticate a base station. The example's generated home-network keys are local teaching keys, never a real operator's provisioning.
+- A protected SUCI does not conceal the home-network identifier or routing indicator; null-scheme output copies the identifier bytes unchanged. Identity concealment alone does not prevent every tracking technique or authenticate a base station. Profile A relies on classical X25519. Its eight-byte HMAC tag limits protection against guessed tags to the transmitted 64 bits, independent of the full HMAC key length (ETSI TS 133 501 §C.3.4.1). The example's generated home-network keys are local teaching keys, never a real operator's provisioning.
 
 ## Real-World Usage
 

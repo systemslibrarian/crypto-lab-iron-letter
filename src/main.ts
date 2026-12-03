@@ -139,6 +139,7 @@ const suci: {
   scenario: "profile-a", msin: "001002086", tamper: false,
   home: null, result: null, error: "",
 };
+let suciRunId = 0;
 
 // ── UI Rendering ─────────────────────────────────────────────────────
 
@@ -330,6 +331,7 @@ function renderSuci(): string {
         <h3 class="text-lg font-semibold">The privacy boundary</h3>
         <p>Emergency registration uses the null scheme <em>when the phone receives an Identity Request</em>. The null scheme is also used if the home-network public key or allowed-scheme list is not provisioned. In both cases it provides no subscription-identifier confidentiality.</p>
         <p>A protected SUCI does not hide the home network or routing indicator, and does not by itself stop all radio tracking or authenticate a base station. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
+        <p>Profile A uses classical X25519. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
         <p>Primary source: <a href="${SUCI_SPEC}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline">ETSI TS 133 501 V19.7.0 (August 2026), §6.12.2 and Annex C</a>. The fixed test in this repository checks Annex C.4.3.1's official Profile A values.</p>
       </div>
     </section>
@@ -337,29 +339,33 @@ function renderSuci(): string {
 }
 
 async function runSuci(): Promise<void> {
+  const runId = ++suciRunId;
+  const { msin, scenario, tamper } = suci;
   suci.error = "";
   suci.result = null;
   try {
-    const packed = packMsin(suci.msin);
-    if (suci.scenario !== "profile-a") {
+    const packed = packMsin(msin);
+    if (scenario !== "profile-a") {
       // Annex C.2: null-scheme output is the unmodified scheme-input.
       suci.result = {
         schemeOutput: hex(packed), ephemeral: "", ciphertext: "", mac: "",
         recovered: unpackMsin(packed), rejected: false,
       };
     } else {
-      if (!suci.home) suci.home = await generateHomeNetworkKeys();
-      const sealed = await sealProfileA(suci.home.publicKey, suci.msin);
+      const home = suci.home ?? await generateHomeNetworkKeys();
+      suci.home ??= home;
+      const sealed = await sealProfileA(home.publicKey, msin);
       const received = sealed.schemeOutput.slice();
-      if (suci.tamper) received[32] = received[32]! ^ 1;
+      if (tamper) received[32] = received[32]! ^ 1;
       let recovered = "";
       let rejected = false;
       try {
-        recovered = await openProfileA(suci.home.privateKey, received);
+        recovered = await openProfileA(home.privateKey, received);
       } catch (error) {
-        if (!suci.tamper || !(error instanceof Error) || !error.message.includes("MAC mismatch")) throw error;
+        if (!tamper || !(error instanceof Error) || !error.message.includes("MAC mismatch")) throw error;
         rejected = true;
       }
+      if (runId !== suciRunId) return;
       suci.result = {
         schemeOutput: hex(received), ephemeral: hex(sealed.ephemeralPublic),
         ciphertext: hex(received.slice(32, -8)), mac: hex(sealed.mac),
@@ -367,9 +373,10 @@ async function runSuci(): Promise<void> {
       };
     }
   } catch (error) {
+    if (runId !== suciRunId) return;
     suci.error = error instanceof Error ? error.message : "Could not run the SUCI demonstration.";
   }
-  render();
+  if (currentTab === "suci") render();
 }
 
 // ── Teaching helpers: glossary, hex, byte-layout strip ───────────────
@@ -1106,6 +1113,7 @@ function bindEvents() {
 
   if (currentTab === "suci") {
     const clearPreviousSuciResult = () => {
+      suciRunId += 1;
       suci.result = null;
       suci.error = "";
       document.getElementById("suci-last-run")?.remove();
@@ -1119,8 +1127,7 @@ function bindEvents() {
     });
     (document.getElementById("suci-scenario") as HTMLSelectElement | null)?.addEventListener("change", (event) => {
       suci.scenario = (event.currentTarget as HTMLSelectElement).value as SuciScenario;
-      suci.result = null;
-      suci.error = "";
+      clearPreviousSuciResult();
       render();
     });
     (document.getElementById("suci-tamper") as HTMLInputElement | null)?.addEventListener("change", (event) => {

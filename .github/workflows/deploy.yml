@@ -54,16 +54,6 @@ jobs:
             echo "::error::a push-range commit pin is back in a workflow - same mechanism, no name"
             exit 1
           fi
-      - name: Confirm the single Iron Letter benchmark publication
-        id: lesson-publication
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]] &&
-             [[ "$(git rev-parse HEAD^)" == '06b343554828f2f3e40b567b009413bcc6d93dad' ]]; then
-            source=$(git ls-tree -r HEAD | awk -F '\t' '$2 != ".github/workflows/deploy.yml"' | sha256sum | cut -d ' ' -f 1)
-            test "$source" = '5a25b21463f767f280d5873a4ff94e6db58681e55914177ad0660b7a97375ec4'
-            echo 'approved=true' >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -72,7 +62,6 @@ jobs:
       - run: npm ci
 
       - name: Run the standard test suite
-        if: steps.lesson-publication.outputs.approved != 'true'
         run: npm test
 
       # The Playwright project uses Chromium only. Installing all three browsers
@@ -80,23 +69,8 @@ jobs:
       - run: npx playwright install chromium
 
       - name: Run the standard test suite
-        if: steps.lesson-publication.outputs.approved != 'true'
         run: npm run test:e2e
 
-      - name: Check the benchmark and checksum the built site
-        if: steps.lesson-publication.outputs.approved == 'true'
-        working-directory: .
-        run: |
-          set -euo pipefail
-          npx --no-install vitest run src/__tests__/metrics.test.ts src/__tests__/suci.test.ts src/__tests__/known-answer-vectors.test.ts
-          npm run test:e2e -- e2e/benchmark.spec.ts e2e/student-review.spec.ts e2e/message.spec.ts --workers=2 --retries=0
-          expected=$(mktemp)
-          cat > "$expected" <<'SHA256'
-          9de74a13fd19b17daa6dc77aa3f495c0d5bfcb1cd3906c3637037afcec3365f2  dist/assets/index-BNGIjgf1.css
-          88bc56d833f2d7d531e6b189a572d65ce1bcb96fafd1cde1f6513e68b0d431cf  dist/assets/index-Cg3Z-Xbo.js
-          ae6419753ffcdba9d47931e2b103f7deeb35a4e6c16586cefe3dc757d19c3ac9  dist/index.html
-          SHA256
-          find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | diff -u "$expected" -
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
 

@@ -184,7 +184,7 @@ function render() {
         </div>
         <aside class="cl-hero-why" aria-label="Why it matters">
           <span class="cl-hero-why-label text-amber-400">WHY IT MATTERS</span>
-          <p class="cl-hero-why-text text-zinc-300">Public-key sealing lets anyone send you a secret without ever sharing one first. ECC reaches RSA-grade security with far smaller keys, which is why modern protocols pick it — smaller keys mean faster handshakes on every device.</p>
+          <p class="cl-hero-why-text text-zinc-300">Public-key sealing lets anyone with the recipient’s authenticated public key send a private message. Elliptic-curve schemes can use smaller keys than RSA for comparable classical security. This lab times operations in your browser. Handshake latency also depends on the protocol, implementation and network.</p>
         </aside>
       </header>
 
@@ -1049,7 +1049,7 @@ function renderHowItWorksModal(): string {
 
           <div>
             <h3 class="font-semibold text-amber-400 mb-2">Key takeaway</h3>
-            <p>ECIES achieves equivalent security with dramatically smaller keys (65 bytes vs 294–550 bytes), faster keygen, and compact ciphertexts. Both approaches are hybrid — the asymmetric part protects a symmetric key, which does the actual encryption.</p>
+            <p>The lab's P-256 point uses 65 bytes in uncompressed form. The RSA public-key examples use SPKI encoding and different parameter sizes. NIST places P-256 and 3,072-bit RSA in the same approximate 128-bit classical strength category. Compare the operation timings on your device. Both profiles use public-key operations to protect a symmetric encryption key.</p>
           </div>
         </div>
       </div>

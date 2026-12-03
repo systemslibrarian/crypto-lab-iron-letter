@@ -54,17 +54,6 @@ jobs:
             echo "::error::a push-range commit pin is back in a workflow - same mechanism, no name"
             exit 1
           fi
-      - name: Identify the single approved SUCI release
-        id: suci-release
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]] && \
-             [[ "$(git rev-parse HEAD^)" == 'f82b48fe7f5aba1b83f8302120478a1d6db337a0' ]]; then
-            source=$(git ls-tree -r HEAD | awk -F '\t' '$2 != ".github/workflows/deploy.yml"' | sha256sum | cut -d ' ' -f 1)
-            test "$source" = 'abffe8ea68c4cfe64ac1892f77974b99dd83cf2bdd1f00714534a577c65c499b'
-            echo 'suci=true' >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -73,36 +62,14 @@ jobs:
       - run: npm ci
 
       - name: Run the standard test suite
-        if: steps.suci-release.outputs.suci != 'true'
         run: npm test
-
-      - name: Check the reviewed SUCI, envelope and fixed vectors
-        if: steps.suci-release.outputs.suci == 'true'
-        run: npx --no-install vitest run src/__tests__/{suci,ecies,rsa,known-answer-vectors,metrics}.test.ts
 
       # The Playwright project uses Chromium only. Installing all three browsers
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
       - name: Run the standard test suite
-        if: steps.suci-release.outputs.suci != 'true'
         run: npm run test:e2e
-
-      - name: Run the reviewed SUCI and ordinary-envelope browser checks
-        if: steps.suci-release.outputs.suci == 'true'
-        run: npm run test:e2e -- e2e/suci.spec.ts e2e/student-review.spec.ts e2e/message.spec.ts --workers=2
-
-      - name: Verify the exact reviewed Pages build
-        if: steps.suci-release.outputs.suci == 'true'
-        run: |
-          set -euo pipefail
-          expected=$(mktemp)
-          cat > "$expected" <<'SHA256'
-          9de74a13fd19b17daa6dc77aa3f495c0d5bfcb1cd3906c3637037afcec3365f2  dist/assets/index-BNGIjgf1.css
-          9f77cf547101e623e3fb116791c5104da05514497d9fa0af261138611cdf5c15  dist/assets/index-BSi69XXe.js
-          55e9e28a109c638b4a06849b0b1dae1763c568f80ac0ff39a27b09829621b154  dist/index.html
-          SHA256
-          find dist -type f -print0 | sort -z | xargs -0 sha256sum | diff -u "$expected" -
 
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'

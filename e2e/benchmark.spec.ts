@@ -6,6 +6,7 @@ test("the benchmark reports its own samples and preserves the learner's letter",
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto(".");
   await expect(page.getByText("WebCrypto self-check passed")).toBeVisible();
+  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute("content", /classroom keys.*can export/);
   await page.locator("#btn-keygen").click();
   const alice = page.getByRole("region", { name: "Alice's public key value" });
   await expect(alice).toBeVisible();
@@ -30,6 +31,13 @@ test("the benchmark reports its own samples and preserves the learner's letter",
 
   await page.locator('[data-tab="compare"]').click();
   await expect(page.locator("#benchmark-source")).toContainText("completed benchmark run");
+  const strength = page.getByRole("row").filter({ hasText: "Classical strength" });
+  await expect(strength.getByRole("cell")).toHaveText([
+    "Classical strength", "~128 bits", "~112 bits", "128–192-bit reference bracket",
+  ]);
+  await expect(page.getByRole("link", { name: "NIST SP 800-57 Part 1 Rev. 5, Table 2" })).toHaveAttribute(
+    "href", "https://doi.org/10.6028/NIST.SP.800-57pt1r5",
+  );
   for (const operation of ["Seal", "Open"]) {
     const row = page.getByRole("row").filter({ hasText: `${operation} time (median, min–max)` });
     const values = await row.getByRole("cell").allTextContents();

@@ -61,44 +61,15 @@ jobs:
 
       - run: npm ci
 
-      - name: Match the reviewed lesson release
-        id: lesson-scope
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]] &&
-             [[ "$(git rev-parse HEAD^)" == '309b53c67ca7e42ec8e635438107c883b7cc3b41' ]]; then
-            source=$(git ls-tree -r HEAD | awk -F '\t' '$2 != ".github/workflows/deploy.yml"' | sha256sum | cut -d ' ' -f 1)
-            test "$source" = '8cbff6b6bbf7b5be1c462c8228afbd41724f2df517b466bcc9ab1917e6f9965f'
-            echo 'approved=true' >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Run the standard test suite
-        if: steps.lesson-scope.outputs.approved != 'true'
         run: npm test
-      - name: Check tested envelope fixtures and ordinary operations
-        if: steps.lesson-scope.outputs.approved == 'true'
-        run: npx --no-install vitest run src/__tests__/ecies.test.ts src/__tests__/rsa.test.ts src/__tests__/known-answer-vectors.test.ts src/__tests__/metrics.test.ts
 
       # The Playwright project uses Chromium only. Installing all three browsers
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
       - name: Run the standard test suite
-        if: steps.lesson-scope.outputs.approved != 'true'
         run: npm run test:e2e
-      - name: Build and verify the reviewed browser behaviors and artifacts
-        if: steps.lesson-scope.outputs.approved == 'true'
-        run: |
-          set -euo pipefail
-          npm run build
-          npx --no-install playwright test e2e/message.spec.ts e2e/student-review.spec.ts e2e/benchmark.spec.ts --workers=2 --retries=0
-          expected=$(mktemp)
-          cat > "$expected" <<'SHA256'
-          9de74a13fd19b17daa6dc77aa3f495c0d5bfcb1cd3906c3637037afcec3365f2  dist/assets/index-BNGIjgf1.css
-          00613ee6ed9185a926557ec2221f7e3c4032fd71cba247e3f403c0601b713c42  dist/assets/index-D0rHIycM.js
-          092c87a61e7457a5f35439c6efa8508ccbfb5b581eabdf4265d58e4c338b1ea2  dist/index.html
-          SHA256
-          find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | diff -u "$expected" -
 
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'

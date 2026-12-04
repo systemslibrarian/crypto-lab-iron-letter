@@ -1,3 +1,4 @@
+import { knownAnswerVectors } from "../src/__tests__/fixtures";
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
@@ -36,7 +37,9 @@ test('student review: the P-256 envelope is a local profile', async ({ page }) =
   await expect(dialog).toContainText('32 zero salt bytes');
   await expect(dialog).toContainText('12-byte random IV, 16-byte tag, empty associated data');
   await expect(dialog).toContainText('Never repeat a GCM nonce with the same key');
-  await expect(dialog).toContainText('no version or suite field');
+  await expect(dialog).toContainText('header 49 4c 02 01');
+  await expect(dialog).toContainText('header ‖ ephemeral public key ‖ recipient public key');
+  await expect(dialog).toContainText('Earlier unversioned envelopes are unsupported');
   const result = await new AxeBuilder({ page }).include('[role="dialog"]')
     .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(result.violations).toEqual([]);
@@ -54,6 +57,11 @@ test('student review: rejected operations retire prior results', async ({ page }
   await expect(ciphertext).not.toHaveValue('');
   await page.locator('#btn-open').click();
   await expect(result).toContainText('Library notice');
+
+  await ciphertext.fill(knownAnswerVectors.ecies.ciphertext);
+  await page.locator('#btn-open').click();
+  await expect(result).toContainText('Earlier unversioned Iron Letter envelopes are unsupported');
+  await expect(result).not.toContainText('Library notice');
 
   await ciphertext.fill('');
   await expect(result).toBeHidden();

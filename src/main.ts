@@ -496,11 +496,12 @@ function renderCiphertextLayout(algo: "ecies" | "rsa2048" | "rsa4096"): string {
     const env = ecies.deserializeEnvelope(s.ciphertext);
     return renderByteStrip(
       [
+        { label: "Version and suite header", bytes: ecies.ECIES_HEADER_BYTES, cls: "seg-eph", desc: "The four bytes 49 4c 02 01 identify the lab format, version 2, and the P-256 suite." },
         { label: "Ephemeral public key", bytes: env.ephemeralPub.length, cls: "seg-eph", desc: "The sender's throwaway (ephemeral) P-256 public key, 65 bytes. The recipient combines it with their private key to re-derive the shared secret." },
         { label: "IV / nonce", bytes: env.iv.length, cls: "seg-iv", desc: "The 12-byte AES-GCM initialization vector (nonce). Random per message; not secret." },
         { label: "Ciphertext + tag", bytes: env.ciphertext.length, cls: "seg-ct", desc: "The AES-256-GCM encrypted message plus its 16-byte authentication tag." },
       ],
-      "ECIES envelope byte layout: ephemeral public key, IV, ciphertext and tag"
+      "ECIES envelope byte layout: version and suite header, ephemeral public key, IV, ciphertext and tag"
     );
   }
   const keySize = algo === "rsa2048" ? 2048 : 4096;
@@ -567,7 +568,7 @@ function renderEcdhPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
           ${demo.secretsMatch ? "✓ Both sides derived the SAME 32 bytes" : "✗ Secrets differ (unexpected!)"}
         </p>
         <p class="text-xs text-zinc-400 mt-1">
-          This shared secret feeds ${term("HKDF")} → a 256-bit AES key:
+          The shared secret and v2 context (header and both public keys) feed ${term("HKDF")} → a 256-bit AES key:
         </p>
         <div class="ecdh-aeskey" tabindex="0" role="region" aria-label="AES-256 key derived by HKDF from the shared secret">${toHex(demo.aesKey)}</div>
       </div>
@@ -1050,11 +1051,11 @@ function renderHowItWorksModal(): string {
             <div class="bg-zinc-950 rounded-lg p-4 font-mono text-xs text-zinc-400 space-y-1">
               <p>1. Generate ephemeral ECDH keypair (P-256)</p>
               <p>2. ECDH: ephemeral private × recipient public → shared secret</p>
-              <p>3. HKDF-SHA256: 32 zero salt bytes, info “iron-letter-ecies-v1”, 32-byte AES key</p>
+              <p>3. HKDF-SHA256: 32 zero salt bytes; info = “iron-letter-ecies-v2” ‖ four-byte header ‖ ephemeral public key ‖ recipient public key; output = 32-byte AES key</p>
               <p>4. AES-256-GCM: 12-byte random IV, 16-byte tag, empty associated data</p>
-              <p>5. Lab-local base64url envelope: 65-byte uncompressed ephemeral public key ‖ IV ‖ ciphertext and tag</p>
+              <p>5. Lab-local base64url envelope: header 49 4c 02 01 (Iron Letter, version 2, suite 1) ‖ 65-byte uncompressed ephemeral public key ‖ IV ‖ ciphertext and tag</p>
             </div>
-            <p class="mt-2 text-zinc-400 text-xs">The fixed zero salt supplies no secret entropy. ECDH establishes shared bytes, and identifying the recipient requires separately authenticating their public key. Never repeat a GCM nonce with the same key. The lab generates a fresh ephemeral key and IV for each seal. The envelope carries no version or suite field. Its GCM tag authenticates the encrypted message under the derived key; successful opening gives no guarantee that every serialized header byte was bound to that key.</p>
+            <p class="mt-2 text-zinc-400 text-xs">The fixed zero salt supplies no secret entropy. ECDH establishes shared bytes, and identifying the recipient requires separately authenticating their public key. Never repeat a GCM nonce with the same key. The lab generates a fresh ephemeral key and IV for each seal. The key derivation binds the header and the exact uncompressed public keys. Opening authenticates the message in that context. Earlier unversioned envelopes are unsupported; use Seal to create a new one. Anyone with the recipient’s public key can seal a letter, so opening does not identify the sender.</p>
           </div>
 
           <div>
@@ -1063,7 +1064,7 @@ function renderHowItWorksModal(): string {
               <p>1. Generate random AES-256-GCM key</p>
               <p>2. RSA-OAEP encrypt AES key with recipient's RSA public key</p>
               <p>3. AES-256-GCM encrypt message with AES key</p>
-              <p>4. Output: wrapped AES key ‖ IV ‖ ciphertext</p>
+              <p>4. Lab-local output: wrapped AES key ‖ IV ‖ ciphertext and tag</p>
             </div>
             <p class="mt-2 text-zinc-400 text-xs">RSA-2048 public key: ~294 bytes (SPKI). RSA-4096: ~550 bytes.</p>
           </div>
@@ -1362,7 +1363,7 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
       const { result: envelope, timeMs } = await measure(() => ecies.seal(pubKey, plaintext));
       s.ciphertext = ecies.serializeEnvelope(envelope);
       s.metrics.encryptTimeMs = timeMs;
-      s.metrics.ciphertextSizeBytes = envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
+      s.metrics.ciphertextSizeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
     } else {
       const pubKey = await rsa.importPublicKey(recipientPkB64);
       const { result: envelope, timeMs } = await measure(() => rsa.seal(pubKey, plaintext));
@@ -1517,7 +1518,7 @@ async function benchmarkAlgo(algo: Algorithm): Promise<BenchmarkResult> {
       keygenTimeMs, seal, open,
       publicKeySizeBytes: exported.publicKeyRaw.byteLength,
       privateKeySizeBytes: exported.privateKeyPkcs8.byteLength,
-      ciphertextSizeBytes: ephemeralPub.length + iv.length + ciphertext.length,
+      ciphertextSizeBytes: ecies.ECIES_HEADER_BYTES + ephemeralPub.length + iv.length + ciphertext.length,
     };
   }
   const bits = algo === "rsa2048" ? 2048 : 4096;

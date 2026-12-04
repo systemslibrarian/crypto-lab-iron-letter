@@ -33,3 +33,5 @@ export const knownAnswerVectors = {
     privateKeyBytes: 2374,
   },
 } as const;
+// Sealed with Node createECDH, hkdfSync and createCipheriv.
+export const eciesV2Ciphertext = "SUwCAQQANzJsTmDq5deZXyH3aj7hi8xpha1_uRBOLBB5QGlsE9VhVT7nnRJkouncbQnKqiM83OofqJ10eH5gvGQI5jHC2cnOcVyM2iP8Cn6l5iqQEdGF_wnWoAWYmuC3UKyzvp0N8fXMULP69rr55dgK5kIPEcAw_j4";

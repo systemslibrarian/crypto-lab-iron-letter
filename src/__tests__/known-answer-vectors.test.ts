@@ -14,18 +14,18 @@ import {
   open as openRsa,
   serializeEnvelope as serializeRsaEnvelope,
 } from "../crypto/rsa";
-import { knownAnswerVectors } from "./fixtures";
+import { eciesV2Ciphertext, knownAnswerVectors } from "./fixtures";
 
 describe("known-answer vectors", () => {
-  it("decrypts the fixed ECIES ciphertext", async () => {
+  it("decrypts the independently generated ECIES v2 ciphertext", async () => {
     const vector = knownAnswerVectors.ecies;
     const privateKey = await importEciesPrivateKey(vector.privateKeyB64);
     const publicKey = await importEciesPublicKey(vector.publicKeyB64);
-    const envelope = deserializeEciesEnvelope(vector.ciphertext);
+    const envelope = deserializeEciesEnvelope(eciesV2Ciphertext);
     const plaintext = await openEcies(privateKey, envelope);
 
     expect(new TextDecoder().decode(plaintext)).toBe(vector.message);
-    expect(serializeEciesEnvelope(envelope)).toBe(vector.ciphertext);
+    expect(serializeEciesEnvelope(envelope)).toBe(eciesV2Ciphertext);
     expect(fromBase64Url(vector.publicKeyB64).byteLength).toBe(vector.publicKeyBytes);
     expect(fromBase64Url(vector.privateKeyB64).byteLength).toBe(vector.privateKeyBytes);
     expect(publicKey.algorithm.name).toBe("ECDH");

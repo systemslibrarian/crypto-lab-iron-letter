@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   ECIES_MIN_ENVELOPE_BYTES,
+  fromBase64Url,
+  toBase64Url,
   generateKeypair,
   exportKeys,
   importPublicKey,
@@ -11,6 +13,7 @@ import {
   deserializeEnvelope,
 } from "../crypto/ecies";
 import { runStartupSelfTest } from "../crypto/selftest";
+import { eciesV2Ciphertext, knownAnswerVectors } from "./fixtures";
 
 describe("ECIES P-256 round-trip", () => {
   for (let i = 1; i <= 10; i++) {
@@ -103,6 +106,16 @@ describe("ECIES P-256 round-trip", () => {
   it("rejects truncated ECIES payloads", () => {
     const tooShort = "A".repeat(ECIES_MIN_ENVELOPE_BYTES - 1);
     expect(() => deserializeEnvelope(tooShort)).toThrow();
+  });
+
+  it("rejects earlier unversioned P-256 envelopes explicitly", () => {
+    expect(() => deserializeEnvelope(knownAnswerVectors.ecies.ciphertext)).toThrow("Earlier unversioned");
+  });
+
+  it.each([2, 3])("rejects an unsupported version or suite byte at offset %i", (index) => {
+    const envelope = fromBase64Url(eciesV2Ciphertext);
+    envelope[index] = 0xff;
+    expect(() => deserializeEnvelope(toBase64Url(envelope.buffer))).toThrow("Unsupported Iron Letter");
   });
 
   it("passes startup self-test", async () => {

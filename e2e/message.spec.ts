@@ -1,7 +1,9 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 for (const tab of ["ecies", "rsa2048", "rsa4096"]) {
   test(`${tab} opens the exact text Alice sealed for Bob`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 850 });
     await page.goto(".");
     await expect(page.getByText("WebCrypto self-check passed")).toBeVisible();
     await page.locator(`[data-tab="${tab}"]`).click();
@@ -11,7 +13,18 @@ for (const tab of ["ecies", "rsa2048", "rsa4096"]) {
     const message = "\uFEFF  Hello, Bob!\n  📚  ";
     await page.locator("#seal-message").fill(message);
     await page.locator("#btn-seal").click();
-    await expect(page.locator("#open-ciphertext")).not.toHaveValue("");
+    const encoded = page.locator("#open-ciphertext");
+    await expect(encoded).not.toHaveValue("");
+    if (tab === "ecies") {
+      const envelope = Buffer.from(await encoded.inputValue(), "base64url");
+      expect(envelope.subarray(0, 4)).toEqual(Buffer.from("494c0201", "hex"));
+      expect(envelope.length).toBe(4 + 65 + 12 + Buffer.byteLength(message) + 16);
+      const caption = "ECIES envelope byte layout: version and suite header";
+      await expect(page.getByRole("group", { name: new RegExp(caption) })).toBeVisible();
+      const scan = await new AxeBuilder({ page }).include(`[aria-label^="${caption}"]`)
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(scan.violations).toEqual([]);
+    }
     await page.locator("#btn-open").click();
     const plaintext = page.locator("#open-plaintext");
     await expect(plaintext).toBeVisible();

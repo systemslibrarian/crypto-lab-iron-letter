@@ -4,9 +4,11 @@
 const CURVE = "P-256";
 const AES_KEY_BITS = 256;
 const IV_BYTES = 12;
-const HKDF_INFO = new TextEncoder().encode("iron-letter-ecies-v1");
+const HKDF_LABEL = new TextEncoder().encode("iron-letter-ecies-v2");
+const HEADER = new Uint8Array([0x49, 0x4c, 0x02, 0x01]); // IL, version 2, P-256 suite 1
 const ECIES_PUBLIC_KEY_BYTES = 65;
-const ECIES_MIN_ENVELOPE_BYTES = ECIES_PUBLIC_KEY_BYTES + IV_BYTES + 16;
+export const ECIES_HEADER_BYTES = HEADER.length;
+const ECIES_MIN_ENVELOPE_BYTES = ECIES_HEADER_BYTES + ECIES_PUBLIC_KEY_BYTES + IV_BYTES + 16;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 
 export interface EciesKeypair {
@@ -131,7 +133,13 @@ async function deriveSharedBits(
 
 // ── 1.5  HKDF key expansion ─────────────────────────────────────────
 
-async function hkdfExpand(sharedBits: ArrayBuffer): Promise<CryptoKey> {
+async function hkdfExpand(
+  sharedBits: ArrayBuffer,
+  ephemeralPub: Uint8Array,
+  recipientPub: Uint8Array,
+  extractable = false,
+): Promise<CryptoKey> {
+  const info = concat(HKDF_LABEL, HEADER, ephemeralPub, recipientPub);
   const hkdfKey = await crypto.subtle.importKey(
     "raw",
     sharedBits,
@@ -140,10 +148,10 @@ async function hkdfExpand(sharedBits: ArrayBuffer): Promise<CryptoKey> {
     ["deriveKey"]
   );
   return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: HKDF_INFO },
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info },
     hkdfKey,
     { name: "AES-GCM", length: AES_KEY_BITS },
-    false,
+    extractable,
     ["encrypt", "decrypt"]
   );
 }
@@ -182,23 +190,8 @@ export interface EcdhDemo {
   recipientPub: Uint8Array; // 65 bytes, the recipient's public key
   senderSecret: Uint8Array; // 32 bytes: ephPriv × recipientPub
   receiverSecret: Uint8Array; // 32 bytes: recipientPriv × ephPub
-  aesKey: Uint8Array; // 32 bytes: HKDF(sharedSecret) → AES-256 key
+  aesKey: Uint8Array; // 32 bytes: HKDF(shared secret, v2 context) → AES-256 key
   secretsMatch: boolean; // must be true; proves both sides converge
-}
-
-// Derive the AES key exactly as seal()/open() do, but export its raw bytes so
-// the visualization can show the real derived key. Uses an extractable HKDF
-// output ONLY for this demo path; the live seal/open path keeps it unextractable.
-async function hkdfExpandExtractable(sharedBits: ArrayBuffer): Promise<Uint8Array> {
-  const hkdfKey = await crypto.subtle.importKey("raw", sharedBits, "HKDF", false, ["deriveKey"]);
-  const aes = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: HKDF_INFO },
-    hkdfKey,
-    { name: "AES-GCM", length: AES_KEY_BITS },
-    true,
-    ["encrypt", "decrypt"]
-  );
-  return new Uint8Array(await crypto.subtle.exportKey("raw", aes));
 }
 
 export async function deriveEcdhDemo(recipient: EciesKeypair): Promise<EcdhDemo> {
@@ -215,7 +208,8 @@ export async function deriveEcdhDemo(recipient: EciesKeypair): Promise<EcdhDemo>
 
   const senderSecret = new Uint8Array(senderBits);
   const receiverSecret = new Uint8Array(receiverBits);
-  const aesKey = await hkdfExpandExtractable(senderBits);
+  const aes = await hkdfExpand(senderBits, new Uint8Array(ephPubRaw), new Uint8Array(recipientPubRaw), true);
+  const aesKey = new Uint8Array(await crypto.subtle.exportKey("raw", aes));
 
   let secretsMatch = senderSecret.length === receiverSecret.length;
   for (let i = 0; secretsMatch && i < senderSecret.length; i++) {
@@ -256,18 +250,19 @@ export async function sealTraced(
 ): Promise<SealTrace> {
   // ephemeral keypair
   const eph = await generateKeypair();
-  const ephPubRaw = await crypto.subtle.exportKey("raw", eph.publicKey);
-
-  // ECDH + HKDF
-  const shared = await deriveSharedBits(eph.privateKey, recipientPubKey);
-  const aesKey = await hkdfExpand(shared);
+  const [ephemeralPub, recipientPub, shared] = await Promise.all([
+    crypto.subtle.exportKey("raw", eph.publicKey),
+    crypto.subtle.exportKey("raw", recipientPubKey),
+    deriveSharedBits(eph.privateKey, recipientPubKey),
+  ]);
+  const aesKey = await hkdfExpand(shared, new Uint8Array(ephemeralPub), new Uint8Array(recipientPub));
 
   // AES-GCM
   const { iv, ciphertext } = await aesEncrypt(aesKey, plaintext);
 
   return {
     envelope: {
-      ephemeralPub: new Uint8Array(ephPubRaw),
+      ephemeralPub: new Uint8Array(ephemeralPub),
       iv,
       ciphertext,
     },
@@ -293,6 +288,16 @@ export async function deriveSecretForRawPub(
   return new Uint8Array(await deriveSharedBits(privateKey, pub));
 }
 
+// The classroom import accepts a PKCS#8 private key on its own. Read its
+// public coordinates from the extractable demo key without retaining the JWK.
+async function recipientPublicBytes(privateKey: CryptoKey): Promise<Uint8Array> {
+  const { x, y } = await crypto.subtle.exportKey("jwk", privateKey);
+  if (!x || !y) throw new Error("Recipient key is missing its P-256 public coordinates.");
+  const raw = concat(new Uint8Array([0x04]), fromBase64Url(x), fromBase64Url(y));
+  validateRawPublicKey(raw, "Recipient public key");
+  return raw;
+}
+
 // ── 1.9  ECIES open ─────────────────────────────────────────────────
 
 export async function open(
@@ -311,8 +316,11 @@ export async function open(
   );
 
   // ECDH + HKDF
-  const shared = await deriveSharedBits(recipientPrivKey, ephPub);
-  const aesKey = await hkdfExpand(shared);
+  const [shared, recipientPub] = await Promise.all([
+    deriveSharedBits(recipientPrivKey, ephPub),
+    recipientPublicBytes(recipientPrivKey),
+  ]);
+  const aesKey = await hkdfExpand(shared, envelope.ephemeralPub, recipientPub);
 
   // AES-GCM decrypt
   return aesDecrypt(aesKey, envelope.iv as Uint8Array<ArrayBuffer>, envelope.ciphertext as Uint8Array<ArrayBuffer>);
@@ -322,19 +330,28 @@ export async function open(
 
 export function serializeEnvelope(env: EciesCiphertext): string {
   validateEnvelope(env);
-  const packed = concat(env.ephemeralPub, env.iv, env.ciphertext);
+  const packed = concat(HEADER, env.ephemeralPub, env.iv, env.ciphertext);
   return toBase64Url(packed.buffer as ArrayBuffer);
 }
 
 export function deserializeEnvelope(s: string): EciesCiphertext {
   const data = fromBase64Url(s);
+  if (data[0] === 0x04) {
+    throw new Error("Earlier unversioned Iron Letter envelopes are unsupported. Seal a new letter in this lesson.");
+  }
   if (data.length < ECIES_MIN_ENVELOPE_BYTES) {
     throw new Error("ECIES payload is too short.");
   }
+  if (!HEADER.every((byte, index) => data[index] === byte)) {
+    throw new Error("Unsupported Iron Letter envelope version or suite.");
+  }
+
+  const publicKeyEnd = ECIES_HEADER_BYTES + ECIES_PUBLIC_KEY_BYTES;
+  const ivEnd = publicKeyEnd + IV_BYTES;
   return {
-    ephemeralPub: data.slice(0, ECIES_PUBLIC_KEY_BYTES),
-    iv: data.slice(ECIES_PUBLIC_KEY_BYTES, ECIES_PUBLIC_KEY_BYTES + IV_BYTES),
-    ciphertext: data.slice(ECIES_PUBLIC_KEY_BYTES + IV_BYTES),
+    ephemeralPub: data.slice(ECIES_HEADER_BYTES, publicKeyEnd),
+    iv: data.slice(publicKeyEnd, ivEnd),
+    ciphertext: data.slice(ivEnd),
   };
 }
 

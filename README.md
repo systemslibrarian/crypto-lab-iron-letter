@@ -9,27 +9,29 @@ Bob’s successful open shows that the envelope authenticated under the derived 
 ### Iron Letter ECIES-style P-256 profile
 
 The message-sealing profile uses a fresh P-256 ephemeral key and Web Crypto
-point import. ECDH returns 32 bytes. HKDF-SHA256 uses 32 zero salt bytes, ASCII
-info `iron-letter-ecies-v1`, and a 32-byte AES key output. The fixed salt is
-public and supplies no secret entropy. AES-256-GCM uses a random 12-byte IV,
-an empty associated-data input and a 16-byte tag. Never repeat a GCM nonce
-with the same key. Fresh per-envelope key material reduces cross-message IV
-collision coupling. Sound randomness and key handling remain necessary.
+point import. ECDH returns 32 bytes. HKDF-SHA256 uses 32 zero salt bytes
+and derives a 32-byte AES key. Its info is the ASCII string
+`iron-letter-ecies-v2`, followed by the four-byte header and the exact
+65-byte uncompressed encodings of the ephemeral and recipient public keys,
+in that order. The fixed salt is public. AES-256-GCM uses a random 12-byte
+IV, empty associated data and a 16-byte tag. Never repeat a GCM nonce with
+the same key. The workbench creates a fresh ephemeral key and IV for each seal.
 
-The lab-local base64url encoding is the 65-byte uncompressed ephemeral public
-key, then the IV, then ciphertext and tag. It carries no version or suite field
-and makes no interoperability claim. In this profile the exact encoded
-ephemeral and recipient public keys are not bound into HKDF info or GCM
-associated data. The authentication result is scoped to the encrypted message
-under the derived key. ECDH on its own does not authenticate either party.
+The lab-local base64url envelope starts with bytes `49 4c 02 01` (Iron Letter,
+version 2, P-256 suite 1), then the 65-byte ephemeral public key, the IV, and
+the ciphertext and tag. The recipient public key is reconstructed from the
+coordinates of the classroom private key, which the lab already supports
+importing and exporting. The header and both public keys are bound through
+HKDF. Old unversioned P-256 envelopes must be resealed. The RSA envelopes
+keep their existing lab-local format. ECDH on its own does not authenticate either party.
 See [RFC 5869 §§2–3](https://www.rfc-editor.org/rfc/rfc5869.html) and
 [NIST SP 800-38D §§7–8](https://csrc.nist.gov/pubs/sp/800/38/d/final).
 
 The separate **5G identity** tab applies the same broad public-key idea to a different and specifically defined job: concealing the subscriber digits of an IMSI-based permanent subscriber identifier before 5G authentication. It runs ECIES **Profile A** with fresh X25519, ANSI X9.63 KDF/SHA-256, AES-128-CTR, and an eight-byte HMAC-SHA-256 tag. These are not the P-256/HKDF/AES-GCM parameters of Iron Letter's message-sealing workbench. The field display distinguishes protected MSIN from clear home-network and routing information, then compares Profile A with the null scheme and an emergency Identity Response. It models the identity-concealment step, not a complete 5G NAS encoder or a conformant mobile-network implementation.
 
-It is built as a scaffolded two-party workbench: keygen mints distinct keypairs for **Alice** (sender), **Bob** (recipient), and **Eve** (an eavesdropper). Alice always seals to *Bob's* public key — never her own — so the directional meaning of asymmetry is unavoidable, and a one-click "open with Eve's wrong key" button lets you watch a real AES-GCM authentication failure. For ECIES it renders an **ECDH convergence panel** that shows both sides — `ephemeral private × Bob public` and `Bob private × ephemeral public` — computing the *identical* 32-byte shared secret (all real WebCrypto derivations), which then flows through HKDF into the AES key. Beyond that passive failure, the ECIES tab lets you **mount an active man-in-the-middle**: Eve substitutes her own ECDH public key on the wire, Alice seals to it, and the panel prints the two secrets side by side — Alice's `ephemeral private × the key she was handed` against Bob's `Bob private × ephemeral public` — byte-compared and *different*, while Eve's real AES-GCM decrypt recovers Alice's plaintext and (optionally) re-seals her own words to Bob's genuine key, which Bob opens with every check passing. Re-running the identical attack against a channel where Bob's key arrives signed by his long-term ECDSA identity key aborts it: the verification returns false, Alice never seals, and a control verification over Bob's genuine key returns true in the same run to prove the check is not simply rejecting everything. Ciphertext is mapped onto a color-coded **byte-layout strip** (ephemeral key ‖ IV ‖ ciphertext+tag for ECIES; wrapped AES key ‖ IV ‖ ciphertext for RSA), and jargon (ECDH, HKDF, OAEP, SPKI/PKCS8, ephemeral, base64url, symmetric-equivalent bits) carries inline glossary tooltips. Teaching clarity is layered on top of the real cryptography.
+It is built as a scaffolded two-party workbench: keygen mints distinct keypairs for **Alice** (sender), **Bob** (recipient), and **Eve** (an eavesdropper). Alice always seals to *Bob's* public key — never her own — so the directional meaning of asymmetry is unavoidable, and a one-click "open with Eve's wrong key" button lets you watch a real AES-GCM authentication failure. For ECIES it renders an **ECDH convergence panel** that shows both sides — `ephemeral private × Bob public` and `Bob private × ephemeral public` — computing the *identical* 32-byte shared secret (all real WebCrypto derivations), which then flows through HKDF into the AES key. Beyond that passive failure, the ECIES tab lets you **mount an active man-in-the-middle**: Eve substitutes her own ECDH public key on the wire, Alice seals to it, and the panel prints the two secrets side by side — Alice's `ephemeral private × the key she was handed` against Bob's `Bob private × ephemeral public` — byte-compared and *different*, while Eve's real AES-GCM decrypt recovers Alice's plaintext and (optionally) re-seals her own words to Bob's genuine key, which Bob opens with every check passing. Re-running the identical attack against a channel where Bob's key arrives signed by his long-term ECDSA identity key aborts it: the verification returns false, Alice never seals, and a control verification over Bob's genuine key returns true in the same run to prove the check is not simply rejecting everything. Ciphertext is mapped onto a color-coded **byte-layout strip** (version and suite header ‖ ephemeral key ‖ IV ‖ ciphertext+tag for ECIES; wrapped AES key ‖ IV ‖ ciphertext for RSA), and jargon (ECDH, HKDF, OAEP, SPKI/PKCS8, ephemeral, base64url, symmetric-equivalent bits) carries inline glossary tooltips. Teaching clarity is layered on top of the real cryptography.
 
-The test suite checks fixed decryption fixtures for this lab’s ECIES-style P-256, RSA-2048, and RSA-4096 formats. The fixtures first appeared in [the hardening commit](https://github.com/systemslibrarian/crypto-lab-iron-letter/commit/ae3cc6bf072a24a012a4e694274bfd38cff9ff46), which records the fixed inputs and expected plaintexts. Their generation procedure is undocumented. The browser’s startup self-check instead creates fresh keys and runs ordinary ECIES-style P-256 and RSA-2048 round trips. The separate SUCI tests check the published ETSI Annex C.4.3.1 Profile A vector.
+The test suite checks fixed decryption fixtures for this lab’s ECIES-style P-256, RSA-2048, and RSA-4096 formats. The RSA fixtures and the archived unversioned P-256 fixture first appeared in [the hardening commit](https://github.com/systemslibrarian/crypto-lab-iron-letter/commit/ae3cc6bf072a24a012a4e694274bfd38cff9ff46), which records the fixed inputs and expected plaintexts. Those original fixtures have no recorded generation procedure. The version 2 P-256 fixture was sealed independently with Node’s HKDF and AES-GCM primitives; the archived fixture now checks the explicit version boundary. The browser’s startup self-check instead creates fresh keys and runs ordinary ECIES-style P-256 and RSA-2048 round trips. The separate SUCI tests check the published ETSI Annex C.4.3.1 Profile A vector.
 
 ## When to Use It
 

@@ -73,7 +73,6 @@ let selfTestState: SelfTestState = {
 };
 let globalListenersBound = false;
 type Theme = "dark" | "light";
-let copyUrlTimerId: ReturnType<typeof setTimeout> | null = null;
 const qrVisible: Record<"ecies" | "rsa2048" | "rsa4096", boolean> = { ecies: false, rsa2048: false, rsa4096: false };
 
 function emptyAlgoState(): AlgoState {
@@ -801,6 +800,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
                 <span aria-hidden="true">📱</span> QR Code
               </button>
             </div>
+            <p id="share-copy-status" role="status" class="text-xs text-zinc-300"></p>
             <div id="qr-container" class="${qrVisible[algo] ? '' : 'hidden'} mt-2"></div>
           </div>
         `
@@ -864,6 +864,7 @@ ${escapeHtml(s.sealDraft)}</textarea>
           `
               : ""
           }
+          <p id="ciphertext-copy-status" role="status" class="text-xs text-zinc-300"></p>
         </div>
       </section>
 
@@ -1073,11 +1074,6 @@ function renderHowItWorksModal(): string {
 // ── Event Binding ────────────────────────────────────────────────────
 
 function bindEvents() {
-  if (copyUrlTimerId !== null) {
-    clearTimeout(copyUrlTimerId);
-    copyUrlTimerId = null;
-  }
-
   document.getElementById("btn-theme")?.addEventListener("click", () => {
     const nextTheme: Theme = getCurrentTheme() === "dark" ? "light" : "dark";
     applyTheme(nextTheme);
@@ -1221,33 +1217,8 @@ function bindEvents() {
     await withBusy(e.currentTarget as HTMLButtonElement, "Verifying…", () => doMitm(true));
   });
 
-  // Copy ciphertext
-  document.getElementById("btn-copy-ct")?.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(state[algo].ciphertext);
-    // currentTarget is null after the await, so re-query the button.
-    const btn = document.getElementById("btn-copy-ct");
-    if (btn) btn.textContent = "✓ Copied!";
-    announce("Ciphertext copied to clipboard");
-    setTimeout(() => {
-      const el = document.getElementById("btn-copy-ct");
-      if (el) el.innerHTML = `<span aria-hidden="true">📋</span> Copy`;
-    }, 1500);
-  });
-
-  // Copy share URL
-  document.getElementById("btn-copy-url")?.addEventListener("click", async () => {
-    const url = buildShareUrl(state[algo].publicKeyB64, algo);
-    await navigator.clipboard.writeText(url);
-    const btn = document.getElementById("btn-copy-url")!;
-    btn.textContent = "✓ Copied!";
-    announce("Share URL copied to clipboard");
-    if (copyUrlTimerId !== null) clearTimeout(copyUrlTimerId);
-    copyUrlTimerId = setTimeout(() => {
-      copyUrlTimerId = null;
-      const el = document.getElementById("btn-copy-url");
-      if (el) el.textContent = "📋 Copy share URL";
-    }, 1500);
-  });
+  bindClipboardCopy("btn-copy-ct", "ciphertext-copy-status", "Ciphertext", () => s.ciphertext);
+  bindClipboardCopy("btn-copy-url", "share-copy-status", "Share URL", () => buildShareUrl(s.publicKeyB64, algo));
 
   // QR code
   document.getElementById("btn-qr")?.addEventListener("click", () => {
@@ -1351,6 +1322,8 @@ function retireSealResult(s: AlgoState) {
   s.metrics.decryptTimeMs = 0;
   document.getElementById("seal-output")?.remove();
   document.getElementById("seal-error")?.remove();
+  const copyStatus = document.getElementById("ciphertext-copy-status");
+  if (copyStatus) copyStatus.textContent = "";
   clearOpenResult();
 }
 
@@ -1575,6 +1548,32 @@ function escapeHtml(s: string): string {
   const div = document.createElement("div");
   div.appendChild(document.createTextNode(s));
   return div.innerHTML;
+}
+
+function bindClipboardCopy(buttonId: string, statusId: string, label: string, readValue: () => string): void {
+  const button = document.getElementById(buttonId);
+  const status = document.getElementById(statusId);
+  if (!button || !status) return;
+
+  let pending = false;
+  button.addEventListener("click", async () => {
+    const value = readValue();
+    if (!value || pending) return;
+    pending = true;
+    status.textContent = "Copying…";
+    try {
+      await navigator.clipboard.writeText(value);
+      if (status.isConnected) {
+        status.textContent = value === readValue()
+          ? `${label} copied.`
+          : `Earlier ${label.toLowerCase()} copied. The displayed value has changed.`;
+      }
+    } catch {
+      if (status.isConnected) status.textContent = `The browser blocked copying. ${label} was not copied.`;
+    } finally {
+      pending = false;
+    }
+  });
 }
 
 function announce(message: string) {

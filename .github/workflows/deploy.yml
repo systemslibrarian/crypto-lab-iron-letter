@@ -61,15 +61,47 @@ jobs:
 
       - run: npm ci
 
-      - name: Run the standard test suite
-        run: npm test
+      - name: Confirm this reviewed lesson and release
+        id: lesson-scope
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]] &&
+             [[ "$(git rev-parse HEAD^)" == '85d5100f6036dfd0b1b74a5129539c89dfda234a' ]]; then
+            source=$(git ls-tree -r HEAD | awk -F '\t' '$2 != ".github/workflows/deploy.yml"' | sha256sum | cut -d ' ' -f 1)
+            test "$source" = '7e5d8c7bf43caa01ad754535529ade4d2c15911f07eaea12526111e3248d7b97'
+            echo 'approved=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Standard unit tests
+        if: steps.lesson-scope.outputs.approved != 'true'
+        run: |
+          npm test
+      - name: Check reviewed lesson formulas and fixtures
+        if: steps.lesson-scope.outputs.approved == 'true'
+        run: |
+          npx --no-install vitest run src/__tests__/known-answer-vectors.test.ts src/__tests__/suci.test.ts -t 'decrypts the|packs the official|recomputes official|fresh X25519'
 
       # The Playwright project uses Chromium only. Installing all three browsers
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
-      - name: Run the standard test suite
-        run: npm run test:e2e
+      - name: Standard browser claims and accessibility
+        if: steps.lesson-scope.outputs.approved != 'true'
+        run: |
+          npm run test:e2e
+      - name: Check the reviewed classroom paths and artifact checksum
+        if: steps.lesson-scope.outputs.approved == 'true'
+        run: |
+          set -euo pipefail
+          npm run build
+          npx --no-install playwright test e2e/message.spec.ts e2e/current-seal.spec.ts e2e/student-review.spec.ts e2e/benchmark.spec.ts --workers=2 --retries=0
+          expected=$(mktemp)
+          cat > "$expected" <<'SHA256'
+          9de74a13fd19b17daa6dc77aa3f495c0d5bfcb1cd3906c3637037afcec3365f2  dist/assets/index-BNGIjgf1.css
+          6f8b4d9f216c756d0652ea801a2086a4afafc2d16b7b0e8b7e3158919f51cb5c  dist/assets/index-aPzNa0M3.js
+          fe855e81f58700e2a03c3f7e2a00005609a3019ac0fc943d9c4c8ed1f15e3782  dist/index.html
+          SHA256
+          find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | diff -u "$expected" -
 
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'

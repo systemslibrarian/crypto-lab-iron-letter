@@ -69,6 +69,7 @@ test('student review: rejected operations retire prior results', async ({ page }
   await expect(result).toContainText('Open rejected');
   await expect(result).not.toContainText('Library notice');
 
+  await page.locator('#seal-message').fill('');
   await page.locator('#btn-seal').click();
   const error = page.getByRole('alert');
   await expect(error).toContainText('Enter a recipient public key and a message to seal.');

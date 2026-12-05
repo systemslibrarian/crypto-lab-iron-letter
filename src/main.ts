@@ -51,7 +51,9 @@ interface AlgoState {
   metrics: Metrics;
   sealStatus: { kind: "ok" | "error"; text: string } | null;
   ecdhDemo: EcdhDemo | null; // ECIES convergence panel
-  recipientB64: string; // recipient public key from a deep link; persists across re-renders
+  recipientB64: string | null; // recipient override from an edit or deep link
+  sealDraft: string;
+  sealRevision: number;
 }
 
 function emptyParty(): Party {
@@ -78,7 +80,8 @@ function emptyAlgoState(): AlgoState {
   return {
     publicKey: null, privateKey: null, publicKeyB64: "", privateKeyB64: "",
     bob: emptyParty(), eve: emptyParty(),
-    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, recipientB64: "",
+    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, recipientB64: null,
+    sealDraft: "", sealRevision: 0,
   };
 }
 
@@ -745,7 +748,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
   // recipient key still takes precedence (share-URL flow). Falling back to Bob's
   // key — never your own — forces the learner to grapple with "I encrypt to
   // SOMEONE ELSE's public key", which is the entire meaning of asymmetry.
-  const recipientPublicKey = s.recipientB64 || s.bob.publicKeyB64;
+  const recipientPublicKey = s.recipientB64 ?? s.bob.publicKeyB64;
   const algoLabel =
     algo === "ecies" ? "ECIES P-256" : algo === "rsa2048" ? "RSA-2048" : "RSA-4096";
 
@@ -825,7 +828,8 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
             <textarea id="seal-message" rows="3"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-sm rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400 resize-y"
               placeholder="Type your secret message..."
-            ></textarea>
+            >
+${escapeHtml(s.sealDraft)}</textarea>
           </div>
           <!-- emerald-600 + near-black text, not emerald-700 + white. Two
                constraints pull in opposite directions and only a narrow band
@@ -843,7 +847,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
           </button>
           ${
             s.sealStatus?.kind === "error"
-              ? `<div class="text-xs text-red-400 bg-zinc-950 p-3 rounded-lg border border-red-800" role="alert">${escapeHtml(s.sealStatus.text)}</div>`
+              ? `<div id="seal-error" class="text-xs text-red-400 bg-zinc-950 p-3 rounded-lg border border-red-800" role="alert">${escapeHtml(s.sealStatus.text)}</div>`
               : ""
           }
           ${
@@ -1170,10 +1174,21 @@ function bindEvents() {
     render();
   });
 
-  // Seal
+  // An edited draft and recipient retire any previously sealed output.
+  const draft = document.getElementById("seal-message") as HTMLTextAreaElement | null;
+  const recipient = document.getElementById("seal-recipient-pk") as HTMLInputElement | null;
+  const s = state[algo];
+  draft?.addEventListener("input", () => {
+    s.sealDraft = draft.value;
+    retireSealResult(s);
+  });
+  recipient?.addEventListener("input", () => {
+    s.recipientB64 = recipient.value;
+    retireSealResult(s);
+  });
   document.getElementById("btn-seal")?.addEventListener("click", async (e) => {
     await withBusy(e.currentTarget as HTMLButtonElement, "Sealing…", () => doSeal(algo));
-    render();
+    if (currentTab === algo) render();
   });
 
   // Clear the verdict when either input no longer matches the result.
@@ -1328,15 +1343,24 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
   }
 }
 
-async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
-  const s = state[algo];
+function retireSealResult(s: AlgoState) {
+  s.sealRevision++;
+  const openInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement | null;
+  if (openInput?.value.trim() === s.ciphertext) openInput.value = "";
   s.sealStatus = null;
   s.ciphertext = "";
   s.metrics.ciphertextSizeBytes = 0;
   s.metrics.encryptTimeMs = 0;
   s.metrics.decryptTimeMs = 0;
   document.getElementById("seal-output")?.remove();
+  document.getElementById("seal-error")?.remove();
   clearOpenResult();
+}
+
+async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
+  const s = state[algo];
+  retireSealResult(s);
+  const revision = s.sealRevision;
   const recipientPkB64 = (document.getElementById("seal-recipient-pk") as HTMLInputElement).value.trim();
   const message = (document.getElementById("seal-message") as HTMLTextAreaElement).value;
 
@@ -1351,12 +1375,14 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
     if (algo === "ecies") {
       const pubKey = await ecies.importPublicKey(recipientPkB64);
       const { result: envelope, timeMs } = await measure(() => ecies.seal(pubKey, plaintext));
+      if (revision !== s.sealRevision) return;
       s.ciphertext = ecies.serializeEnvelope(envelope);
       s.metrics.encryptTimeMs = timeMs;
       s.metrics.ciphertextSizeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
     } else {
       const pubKey = await rsa.importPublicKey(recipientPkB64);
       const { result: envelope, timeMs } = await measure(() => rsa.seal(pubKey, plaintext));
+      if (revision !== s.sealRevision) return;
       const keySize = algo === "rsa2048" ? 2048 : 4096;
       s.ciphertext = rsa.serializeEnvelope(envelope, keySize as rsa.RsaKeySize);
       s.metrics.encryptTimeMs = timeMs;
@@ -1364,6 +1390,7 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
     }
     announce(`Letter sealed — ${s.metrics.ciphertextSizeBytes} bytes.`);
   } catch (error) {
+    if (revision !== s.sealRevision) return;
     const messageText = error instanceof Error ? error.message : "Encryption failed.";
     s.sealStatus = { kind: "error", text: messageText };
     announce(messageText);

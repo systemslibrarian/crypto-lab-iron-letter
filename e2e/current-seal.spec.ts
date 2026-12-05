@@ -49,3 +49,28 @@ test('editing the Iron Letter draft retires a pending seal and preserves the new
     expect(scan.violations).toEqual([]);
   }
 });
+
+test('the Iron Letter workbench distinguishes the default key sample from a seal to another generated recipient', async ({ page }) => {
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').click();
+  const senderPublic = page.getByRole('region', { name: "Alice's public key value" });
+  const recipient = page.locator('#seal-recipient-pk');
+  const sample = page.getByRole('region', { name: 'Shared secret Bob derived, 32 bytes as hex' });
+  await expect(sample).toHaveText(/^[0-9a-f]{64}$/);
+  const sampleBytes = await sample.textContent();
+  await expect(page.getByText('This is a separate key-generation sample.', { exact: false })).toBeVisible();
+  await expect(recipient).not.toHaveValue(await senderPublic.innerText());
+
+  await recipient.fill(await senderPublic.innerText());
+  await page.locator('#seal-message').fill('Classroom round trip to a second generated key');
+  await page.locator('#btn-seal').click();
+  await expect(page.locator('#open-ciphertext')).not.toHaveValue('');
+  await expect(sample).toHaveText(sampleBytes!);
+
+  await page.getByText('Reveal private key', { exact: true }).click();
+  const matchingPrivate = page.getByRole('region', { name: "Alice's private key value" });
+  await page.locator('#open-privkey').fill(await matchingPrivate.innerText());
+  await page.getByRole('button', { name: 'Open with entered key' }).click();
+  await expect(page.locator('#open-plaintext')).toHaveText('Classroom round trip to a second generated key');
+});

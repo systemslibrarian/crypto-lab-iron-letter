@@ -528,11 +528,9 @@ function renderEcdhPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
 
   return `
     <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
-      <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">🤝</span> Why only Bob can open it: the ${term("ECDH")} handshake</h2>
+      <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">🤝</span> Sample ${term("ECDH")} with Bob’s generated key</h2>
       <p class="text-xs text-zinc-400 mb-4">
-        Both sides run ${term("ECDH")} but start from different halves — yet they compute the
-        <em>identical</em> 32-byte secret. That is the whole trick: the secret is never sent, only re-derived,
-        and only Bob's private key can re-derive it.
+        The sender uses a sample ephemeral key and Bob’s generated public key. Bob combines his private key with the sample ephemeral public key. They derive the same 32 bytes locally.
       </p>
       <div class="grid md:grid-cols-2 gap-4">
         <div class="ecdh-card ecdh-alice">
@@ -567,8 +565,7 @@ function renderEcdhPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         <div class="ecdh-aeskey" tabindex="0" role="region" aria-label="AES-256 key derived by HKDF from the shared secret">${toHex(demo.aesKey)}</div>
       </div>
       <p class="text-xs text-zinc-400 mt-3">
-        These are real WebCrypto ECDH derivations for this session's keys — recompute them by generating a new keypair.
-        The live seal/open path keeps the derived key unextractable; it is exported here only to visualize it.
+        This is a separate key-generation sample. Each letter uses a fresh ephemeral key and the recipient key entered when sealing. The letter’s derived key stays unextractable. The sample key is exported for display.
       </p>
     </section>
   `;
@@ -757,10 +754,10 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
       <!-- Two-party primer -->
       <section class="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
         <p class="text-sm text-zinc-300">
-          <span class="font-semibold text-sky-300">Alice</span> wants to send a private letter to
+          In the default exercise, <span class="font-semibold text-sky-300">Alice</span> sends a private letter to
           <span class="font-semibold text-emerald-300">Bob</span>. She seals it with
           <span class="text-emerald-300">Bob's <em>public</em> key</span> — which anyone may know — and only
-          <span class="text-emerald-300">Bob's <em>private</em> key</span> can open it. Not even Alice can re-open it.
+          <span class="text-emerald-300">Bob's <em>private</em> key</span> opens it. Alice’s own long-term private key does not match this recipient.
           <span class="text-violet-300">Eve</span> the eavesdropper holds a different keypair, and you can watch her fail.
         </p>
         <p class="text-xs text-zinc-400 mt-2">
@@ -780,7 +777,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
             ? `
           <div class="mt-4 space-y-3">
             <div>
-              <div class="text-xs text-zinc-400 block mb-1"><span class="text-emerald-300 font-semibold">Bob's</span> Public Key (${m.publicKeySizeBytes} bytes, ${algo === "ecies" ? term("SPKI", "uncompressed point") : term("SPKI")}) — the seal target</div>
+              <div class="text-xs text-zinc-400 block mb-1"><span class="text-emerald-300 font-semibold">Bob's</span> Public Key (${m.publicKeySizeBytes} bytes, ${algo === "ecies" ? term("SPKI", "uncompressed point") : term("SPKI")}) — the default recipient key</div>
               <div class="font-mono text-xs text-emerald-400 bg-zinc-950 p-3 rounded-lg break-all max-h-24 overflow-y-auto" tabindex="0" role="region" aria-label="Bob's public key value">${escapeHtml(s.bob.publicKeyB64)}</div>
             </div>
             <div>
@@ -813,11 +810,11 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
 
       <!-- Seal Panel -->
       <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
-        <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📨</span> Seal (Encrypt) — Alice → Bob</h2>
-        <p class="text-xs text-zinc-400 mb-4">Alice encrypts to <span class="text-emerald-300 font-semibold">Bob's public key</span> (pre-filled below). She could not decrypt the result herself.</p>
+        <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📨</span> Seal (Encrypt) — Alice</h2>
+        <p class="text-xs text-zinc-400 mb-4">The recipient field starts with <span class="text-emerald-300 font-semibold">Bob’s public key</span>. Sealing uses the key currently entered. To open the result, use its matching private key.</p>
         <div class="space-y-3">
           <div>
-            <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key — <span class="text-emerald-300 font-semibold">Bob</span> (${term("base64url", "base64url")})</label>
+            <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key (${term("base64url", "base64url")})</label>
             <input id="seal-recipient-pk" type="text" value="${escapeHtml(recipientPublicKey)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste recipient's public key..."
@@ -874,11 +871,11 @@ ${escapeHtml(s.sealDraft)}</textarea>
 
       <!-- Open Panel -->
       <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
-        <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📬</span> Open (Decrypt) — Bob's private key</h2>
-        <p class="text-xs text-zinc-400 mb-4">The field is pre-filled with <span class="text-emerald-300 font-semibold">Bob's</span> private key, the one the letter was sealed to. Open it, then try Eve's key to feel the boundary.</p>
+        <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📬</span> Open (Decrypt)</h2>
+        <p class="text-xs text-zinc-400 mb-4">The private-key field starts with <span class="text-emerald-300 font-semibold">Bob’s key</span>. If the recipient public key changed, enter its matching private key here.</p>
         <div class="space-y-3">
           <div>
-            <label for="open-privkey" class="text-xs text-zinc-400 block mb-1">Private Key — <span class="text-emerald-300 font-semibold">Bob</span> (${term("PKCS8")}, ${term("base64url", "base64url")})</label>
+            <label for="open-privkey" class="text-xs text-zinc-400 block mb-1">Private Key (${term("PKCS8")}, ${term("base64url", "base64url")})</label>
             <input id="open-privkey" type="text" value="${escapeHtml(s.bob.privateKeyB64)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste your private key..."
@@ -893,7 +890,7 @@ ${escapeHtml(s.sealDraft)}</textarea>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btn-open" class="min-h-[44px] px-4 py-2 rounded-lg bg-violet-500 text-zinc-950 font-medium text-sm hover:bg-violet-400 transition-colors focus:outline-2 focus:outline-violet-400 focus:outline-offset-2">
-              Open with Bob's key
+              Open with entered key
             </button>
             ${
               s.eve.privateKeyB64 && s.ciphertext

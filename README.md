@@ -15,7 +15,7 @@ and derives a 32-byte AES key. Its info is the ASCII string
 65-byte uncompressed encodings of the ephemeral and recipient public keys,
 in that order. The fixed salt is public. AES-256-GCM uses a random 12-byte
 IV, empty associated data and a 16-byte tag. Never repeat a GCM nonce with
-the same key. The workbench creates a fresh ephemeral key and IV for each seal.
+the same key. The workbench creates a fresh ephemeral key and IV for each seal. The envelope carries the ephemeral public key. The private key stays local to sealing. [Web Crypto Level 2 §6](https://www.w3.org/TR/webcrypto/#security-considerations) explains why dropping the browser key reference provides no guarantee of key material erasure.
 
 The lab-local base64url envelope starts with bytes `49 4c 02 01` (Iron Letter,
 version 2, P-256 suite 1), then the 65-byte ephemeral public key, the IV, and

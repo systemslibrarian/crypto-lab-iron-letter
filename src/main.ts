@@ -398,7 +398,7 @@ const GLOSSARY: Record<string, string> = {
   HKDF:
     "HMAC-based Key Derivation Function: extracts from input key material and expands to the requested key length using context information.",
   ephemeral:
-    "A throwaway keypair generated fresh for a single message and discarded. Only its public half ships inside the envelope; its private half is destroyed.",
+    "A fresh keypair used for one seal. The envelope carries its public key. The private key stays local to the sealing operation. Web Crypto gives this lesson no guarantee that the browser erases the key material from memory.",
   OAEP:
     "Optimal Asymmetric Encryption Padding: the randomized padding that makes RSA encryption safe (never encrypt raw RSA without it).",
   SPKI:
@@ -1047,7 +1047,7 @@ function renderHowItWorksModal(): string {
               <p>4. AES-256-GCM: 12-byte random IV, 16-byte tag, empty associated data</p>
               <p>5. Lab-local base64url envelope: header 49 4c 02 01 (Iron Letter, version 2, suite 1) ‖ 65-byte uncompressed ephemeral public key ‖ IV ‖ ciphertext and tag</p>
             </div>
-            <p class="mt-2 text-zinc-400 text-xs">The fixed zero salt supplies no secret entropy. ECDH establishes shared bytes, and identifying the recipient requires separately authenticating their public key. Never repeat a GCM nonce with the same key. The lab generates a fresh ephemeral key and IV for each seal. The key derivation binds the header and the exact uncompressed public keys. Opening authenticates the message in that context. Earlier unversioned envelopes are unsupported; use Seal to create a new one. Anyone with the recipient’s public key can seal a letter, so opening does not identify the sender.</p>
+            <p class="mt-2 text-zinc-400 text-xs">The fixed zero salt supplies no secret entropy. ECDH establishes shared bytes, and identifying the recipient requires separately authenticating their public key. Never repeat a GCM nonce with the same key. The lab generates a fresh ephemeral key and IV for each seal. The envelope carries the ephemeral public key. The private key stays local to sealing, and browser memory erasure is outside what this demo can verify. The key derivation binds the header and the exact uncompressed public keys. Opening authenticates the message in that context. Earlier unversioned envelopes are unsupported; use Seal to create a new one. Anyone with the recipient’s public key can seal a letter, so opening does not identify the sender.</p>
           </div>
 
           <div>

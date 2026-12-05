@@ -37,6 +37,7 @@ test('student review: the P-256 envelope is a local profile', async ({ page }) =
   await expect(dialog).toContainText('32 zero salt bytes');
   await expect(dialog).toContainText('12-byte random IV, 16-byte tag, empty associated data');
   await expect(dialog).toContainText('Never repeat a GCM nonce with the same key');
+  await expect(dialog).toContainText('browser memory erasure is outside what this demo can verify');
   await expect(dialog).toContainText('header 49 4c 02 01');
   await expect(dialog).toContainText('header ‖ ephemeral public key ‖ recipient public key');
   await expect(dialog).toContainText('Earlier unversioned envelopes are unsupported');
@@ -50,6 +51,8 @@ test('student review: rejected operations retire prior results', async ({ page }
   await page.goto('./');
   await page.locator('#btn-keygen').click();
   await expect(page.locator('#seal-recipient-pk')).not.toHaveValue('');
+  const ephemeral = page.locator('.gloss-term[title^="A fresh keypair used for one seal"]').first();
+  await expect(ephemeral).toHaveAccessibleDescription(/no guarantee that the browser erases the key material/);
   await page.locator('#seal-message').fill('Library notice');
   await page.locator('#btn-seal').click();
   const ciphertext = page.locator('#open-ciphertext');

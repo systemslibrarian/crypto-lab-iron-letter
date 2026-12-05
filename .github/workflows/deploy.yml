@@ -61,47 +61,15 @@ jobs:
 
       - run: npm ci
 
-      - name: Confirm this reviewed lesson and release
-        id: lesson-scope
-        run: |
-          set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main && "$GITHUB_RUN_ATTEMPT" == 1 ]] &&
-             [[ "$(git rev-parse HEAD^)" == '0b2106125c4e2bcd858f8efc5839c77929c4663a' ]]; then
-            source=$(git ls-tree -r HEAD | awk -F '\t' '$2 != ".github/workflows/deploy.yml"' | sha256sum | cut -d ' ' -f 1)
-            test "$source" = 'bf48ce778445b3b011bd68d01f7f62a20d87e11eea688c7a40fa22697f940542'
-            echo 'approved=true' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Standard unit tests
-        if: steps.lesson-scope.outputs.approved != 'true'
-        run: |
-          npm test
-      - name: Check reviewed lesson formulas and fixtures
-        if: steps.lesson-scope.outputs.approved == 'true'
-        run: |
-          npx --no-install vitest run src/__tests__/known-answer-vectors.test.ts src/__tests__/metrics.test.ts
+      - name: Run the standard test suite
+        run: npm test
 
       # The Playwright project uses Chromium only. Installing all three browsers
       # and apt dependencies can stall Pages builds before the test gate runs.
       - run: npx playwright install chromium
 
-      - name: Standard browser claims and accessibility
-        if: steps.lesson-scope.outputs.approved != 'true'
-        run: |
-          npm run test:e2e
-      - name: Check the reviewed classroom paths and artifact checksum
-        if: steps.lesson-scope.outputs.approved == 'true'
-        run: |
-          set -euo pipefail
-          npm run build
-          npx --no-install playwright test e2e/message.spec.ts e2e/current-seal.spec.ts e2e/student-review.spec.ts e2e/clipboard-feedback.spec.ts --workers=2 --retries=0
-          expected=$(mktemp)
-          cat > "$expected" <<'SHA256'
-          9de74a13fd19b17daa6dc77aa3f495c0d5bfcb1cd3906c3637037afcec3365f2  dist/assets/index-BNGIjgf1.css
-          7624f4ba1a6d5bfa9cbe5199c06971bd2306a003da31700efd8f575c1cc4938d  dist/assets/index-CJb6Aw2I.js
-          af6cc1daaef0e697db40000a4d5a08878d2ac66c837c6178b0e53dce2a8e8c32  dist/index.html
-          SHA256
-          find dist -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | diff -u "$expected" -
+      - name: Run the standard test suite
+        run: npm run test:e2e
 
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'

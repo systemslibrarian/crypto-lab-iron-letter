@@ -102,3 +102,43 @@ test('student review: the signature glossary separates verification and identity
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(report.violations).toEqual([]);
 });
+
+test('student review: RSA workbench keeps imported key sizes in their own tabs', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./');
+  await page.getByRole('tab', { name: 'RSA-4096' }).click();
+  await page.locator('#seal-recipient-pk').fill(knownAnswerVectors.rsa2048.publicKeyB64);
+  await page.locator('#seal-message').fill('Library notice');
+  await page.locator('#btn-seal').click();
+  await expect(page.locator('#seal-error')).toContainText('Select RSA-2048 or enter an RSA-4096 recipient public key.', { timeout: 3000 });
+  await expect(page.locator('#seal-output')).toHaveCount(0);
+
+  await page.locator('#open-privkey').fill(knownAnswerVectors.rsa2048.privateKeyB64);
+  await page.locator('#open-ciphertext').fill(knownAnswerVectors.rsa4096.ciphertext);
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-result')).toContainText('Select RSA-2048 or enter an RSA-4096 private key.');
+
+  await page.getByRole('tab', { name: 'RSA-2048' }).click();
+  await page.locator('#seal-recipient-pk').fill(knownAnswerVectors.rsa2048.publicKeyB64);
+  await page.locator('#seal-message').fill('Library notice 📚');
+  await page.locator('#btn-seal').click();
+  const layout = page.getByRole('group', { name: 'RSA hybrid envelope byte layout: wrapped AES key, IV, ciphertext and tag' });
+  await expect(layout).toContainText(/Wrapped AES key\s*256\s*B/);
+  await expect(layout).toContainText(/IV \/ nonce\s*12\s*B/);
+  await expect(layout).toContainText(/Ciphertext \+ tag\s*35\s*B/);
+  await page.locator('#open-privkey').fill(knownAnswerVectors.rsa2048.privateKeyB64);
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-result')).toContainText('Library notice 📚');
+  expect(errors).toEqual([]);
+
+  await page.locator('#btn-how').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('MGF1-SHA-256');
+  await expect(dialog).toContainText('empty label');
+  await expect(dialog).toContainText('65537');
+  const report = await new AxeBuilder({ page }).include('[role="dialog"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(report.violations).toEqual([]);
+});

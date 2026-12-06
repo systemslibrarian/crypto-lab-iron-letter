@@ -903,7 +903,9 @@ ${escapeHtml(s.sealDraft)}</textarea>
           </div>
           ${
             s.eve.privateKeyB64 && s.ciphertext
-              ? `<p class="text-xs text-zinc-400">The wrong-key attempt runs a real ${term("AES-GCM")} decrypt. When the ${term("ECDH")} secret does not match, the authentication tag fails and decryption is rejected — no plaintext leaks.</p>`
+              ? `<p class="text-xs text-zinc-400">${algo === "ecies"
+                ? `A different ${term("ECDH")} shared secret produces a different AES key. The ${term("AES-GCM")} tag check rejects the envelope.`
+                : "The RSA-OAEP unwrap rejects Eve’s private key before the browser tries AES-GCM decryption."}</p>`
               : ""
           }
           <div id="open-result" class="hidden mt-3" aria-live="polite">
@@ -1035,7 +1037,7 @@ function renderHowItWorksModal(): string {
         <div class="space-y-6 text-sm text-zinc-300">
           <div>
             <h3 class="font-semibold text-amber-400 mb-2">The two-party model</h3>
-            <p>Asymmetric encryption is <em>directional</em>: Alice seals a letter to <span class="text-emerald-300">Bob's public key</span>, and only <span class="text-emerald-300">Bob's private key</span> can open it — not Alice's, and not Eve's. Use the seal panel to encrypt to Bob, open it with Bob's key, then hit "Try opening with Eve's WRONG key" to watch a real ${term("AES-GCM")} authentication failure. Both ECIES and RSA here are <strong>hybrid</strong>: the slow public-key math only protects a fast symmetric ${term("AES-GCM", "AES-GCM")} key, which does the bulk encryption.</p>
+            <p>Asymmetric encryption is <em>directional</em>: Alice seals a letter to <span class="text-emerald-300">Bob's public key</span>, and only <span class="text-emerald-300">Bob's private key</span> can open it — not Alice's, and not Eve's. Use the seal panel to encrypt to Bob, open it with Bob's key, then try Eve’s key. The P-256 envelope fails the ${term("AES-GCM")} tag check. The RSA envelope fails during OAEP key unwrap. Both ECIES and RSA here are <strong>hybrid</strong>: the slow public-key math only protects a fast symmetric ${term("AES-GCM", "AES-GCM")} key, which does the bulk encryption.</p>
           </div>
 
           <div>
@@ -1054,11 +1056,12 @@ function renderHowItWorksModal(): string {
             <h3 class="font-semibold text-amber-400 mb-2">RSA-OAEP Hybrid</h3>
             <div class="bg-zinc-950 rounded-lg p-4 font-mono text-xs text-zinc-400 space-y-1">
               <p>1. Generate random AES-256-GCM key</p>
-              <p>2. RSA-OAEP encrypt AES key with recipient's RSA public key</p>
-              <p>3. AES-256-GCM encrypt message with AES key</p>
+              <p>2. Wrap the 32-byte AES key with RSA-OAEP (SHA-256, MGF1-SHA-256, empty label)</p>
+              <p>3. Encrypt the message with AES-256-GCM using a fresh 12-byte IV and a 16-byte tag</p>
               <p>4. Lab-local output: wrapped AES key ‖ IV ‖ ciphertext and tag</p>
             </div>
-            <p class="mt-2 text-zinc-400 text-xs">RSA-2048 public key: ~294 bytes (SPKI). RSA-4096: ~550 bytes.</p>
+            <p class="mt-2 text-zinc-400 text-xs">Lab-generated RSA keys use public exponent 65537. The browser supplies the randomness for key generation, OAEP and the IV. The lesson shows their outputs. The selected tab supplies the modulus size for parsing this local envelope. Typical SPKI public-key sizes are 294 bytes for RSA-2048 and 550 bytes for RSA-4096.</p>
+            <p class="mt-2 text-zinc-400 text-xs"><a class="underline" href="https://www.rfc-editor.org/rfc/rfc8017.html#section-7.1">RFC 8017 §7.1</a> defines the OAEP encoding. The OAEP input is the AES key. AES-GCM handles the message bytes.</p>
           </div>
 
           <div>
@@ -1327,6 +1330,15 @@ function retireSealResult(s: AlgoState) {
   clearOpenResult();
 }
 
+function checkRsaTabKey(key: CryptoKey, expectedSize: rsa.RsaKeySize, description: string) {
+  const { modulusLength } = key.algorithm as RsaHashedKeyAlgorithm;
+  if (modulusLength === expectedSize) return;
+  const instruction = modulusLength === 2048 || modulusLength === 4096
+    ? `Select RSA-${modulusLength} or enter`
+    : "Enter";
+  throw new Error(`${instruction} an RSA-${expectedSize} ${description}.`);
+}
+
 async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
   const s = state[algo];
   retireSealResult(s);
@@ -1350,11 +1362,12 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
       s.metrics.encryptTimeMs = timeMs;
       s.metrics.ciphertextSizeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
     } else {
+      const keySize = algo === "rsa2048" ? 2048 : 4096;
       const pubKey = await rsa.importPublicKey(recipientPkB64);
+      checkRsaTabKey(pubKey, keySize, "recipient public key");
       const { result: envelope, timeMs } = await measure(() => rsa.seal(pubKey, plaintext));
       if (revision !== s.sealRevision) return;
-      const keySize = algo === "rsa2048" ? 2048 : 4096;
-      s.ciphertext = rsa.serializeEnvelope(envelope, keySize as rsa.RsaKeySize);
+      s.ciphertext = rsa.serializeEnvelope(envelope, keySize);
       s.metrics.encryptTimeMs = timeMs;
       s.metrics.ciphertextSizeBytes = envelope.wrappedKey.length + envelope.iv.length + envelope.ciphertext.length;
     }
@@ -1395,7 +1408,8 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
     } else {
       const privKey = await rsa.importPrivateKey(privKeyB64);
       const keySize = algo === "rsa2048" ? 2048 : 4096;
-      const envelope = rsa.deserializeEnvelope(ctText, keySize as rsa.RsaKeySize);
+      checkRsaTabKey(privKey, keySize, "private key");
+      const envelope = rsa.deserializeEnvelope(ctText, keySize);
       ({ result: plaintext, timeMs } = await measure(() => rsa.open(privKey, envelope)));
     }
 

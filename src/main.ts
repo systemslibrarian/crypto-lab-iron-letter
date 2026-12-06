@@ -412,7 +412,7 @@ const GLOSSARY: Record<string, string> = {
   base64url:
     "URL-safe Base64 text encoding of raw bytes (uses - and _ instead of + and /, no padding). Just a way to print binary keys/ciphertext as ASCII.",
   ECDSA:
-    "Elliptic Curve Digital Signature Algorithm: signs with a private key so anyone holding the matching public key can verify who produced the bytes. Signing a public key is how you learn WHOSE key it is.",
+    "Elliptic Curve Digital Signature Algorithm. Verification checks the signed bytes against a particular public key. To identify the signer, first obtain a trusted binding between that verification key and the signer.",
   PKI:
     "Public Key Infrastructure: the system of certificate authorities and certificates that binds a public key to an identity, so you can check a key belongs to who it claims.",
 };
@@ -621,7 +621,7 @@ function renderMitmPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         Each run generates fresh P-256 keypairs for Bob and Eve plus long-term ECDSA identity keys, then performs the real
         derivations, seals, opens and signature verifications shown above. Alice is assumed to already know Bob's
         <em>identity</em> public key out of band — that assumption is the trust anchor the whole authenticated path rests on,
-        and it is exactly what a real ${term("PKI", "PKI")} or a fingerprint comparison provides.
+        and it is what a trusted ${term("PKI", "PKI")} or a fingerprint comparison over an authenticated channel can provide.
       </p>
     </section>
   `;

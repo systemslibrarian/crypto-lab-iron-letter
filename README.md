@@ -55,7 +55,7 @@ The Compare benchmark samples one key generation and 25 sequential Seal and Open
 
 - A GCM nonce must be unique for a given key. The lab generates a random IV and a fresh ephemeral key for each P-256 envelope.
 - Encrypting to an unauthenticated public key invites a man-in-the-middle who substitutes their own key — the recipient's key must be bound to a verified identity. The ECIES tab lets you mount this attack for real and then watch a signature check defeat it.
-- Public-key encryption alone provides no sender authentication; anyone can encrypt to a recipient, so a separate signature is needed to prove origin.
+- Anyone with the recipient’s public key can encrypt a new letter. To authenticate the sender with a signature, verify the signed bytes and obtain a trusted binding between the verification key and that sender. See [NIST SP 800-89 §§5–7](https://csrc.nist.gov/pubs/sp/800/89/final).
 - ECIES and RSA-OAEP depend on matching curve/KDF/AEAD and padding parameters between sender and recipient — a mismatch causes decryption failure or weakened security.
 - Private keys generated and held in the browser are only as safe as the device and session; this demo is not a key-management system.
 - A protected SUCI does not conceal the home-network identifier or routing indicator; null-scheme output copies the identifier bytes unchanged. Identity concealment alone does not prevent every tracking technique or authenticate a base station. Profile A relies on classical X25519. Its eight-byte HMAC tag limits protection against guessed tags to the transmitted 64 bits, independent of the full HMAC key length (ETSI TS 133 501 §C.3.4.1). The example's generated home-network keys are local teaching keys, never a real operator's provisioning.

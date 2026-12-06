@@ -83,3 +83,20 @@ test('student review: rejected operations retire prior results', async ({ page }
     .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('student review: the signature glossary separates verification and identity', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('./');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  const term = page.locator('.gloss-term[aria-describedby^="gloss-ecdsa-"]');
+  await term.focus();
+  await expect(term).toBeFocused();
+  await expect(term).toHaveAccessibleDescription(/Verification checks the signed bytes against a particular public key/);
+  await expect(term).toHaveAccessibleDescription(/trusted binding between that verification key and the signer/);
+  await expect(term).toHaveAttribute('title', /trusted binding/);
+  const region = page.locator('section').filter({ has: term });
+  await expect(region).toContainText('fingerprint comparison over an authenticated channel');
+  const report = await new AxeBuilder({ page }).include('.gloss-term[aria-describedby^="gloss-ecdsa-"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(report.violations).toEqual([]);
+});

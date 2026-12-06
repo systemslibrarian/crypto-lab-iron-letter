@@ -69,7 +69,7 @@ type SelfTestState =
 let currentTab: Tab = "ecies";
 let selfTestState: SelfTestState = {
   status: "running",
-  message: "Running WebCrypto self-check...",
+  message: "Checking P-256 and RSA-2048 round trips with fresh test keys…",
 };
 let globalListenersBound = false;
 type Theme = "dark" | "light";

@@ -182,7 +182,7 @@ export async function boot(page: Page, theme: 'dark' | 'light'): Promise<void> {
   // and require it to be the PASSED one — a failed self-check renders a
   // different banner and would leave the rest of this drive measuring an app
   // that had already given up.
-  await expect(page.locator('[role="status"]')).toHaveText('WebCrypto self-check passed');
+  await expect(page.locator('[role="status"]')).toHaveText('WebCrypto self-check passed: P-256 and RSA-2048 round trips with fresh test keys.');
 
   // Defaults, asserted.
   await expect(page.locator('#tab-ecies')).toHaveAttribute('aria-selected', 'true');

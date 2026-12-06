@@ -34,7 +34,7 @@ export async function runStartupSelfTest(): Promise<SelfTestResult> {
     await runRsaSelfTest();
     return {
       ok: true,
-      message: "WebCrypto self-check passed",
+      message: "WebCrypto self-check passed: P-256 and RSA-2048 round trips with fresh test keys.",
     };
   } catch (error) {
     return {

@@ -19,7 +19,9 @@ test('the boot self-check leaves an open lesson dialog in place', async ({ page 
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('finish-self-check')));
-  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await expect(page.locator('#self-test-status').getByRole('status')).toHaveText(
+    'WebCrypto self-check passed: P-256 and RSA-2048 round trips with fresh test keys.',
+  );
   await expect(dialog).toBeVisible();
   await expect(page.locator('#btn-close-modal')).toBeFocused();
 });

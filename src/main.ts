@@ -322,7 +322,7 @@ function renderSuci(): string {
         ${suci.error ? `<p id="suci-error" class="mt-3 text-red-300">${escapeHtml(suci.error)}</p>` : ""}
         ${result ? `<div id="suci-last-run">
           ${protectedMode ? `<div class="mt-4 text-xs text-zinc-200 space-y-2">
-            <p><strong>Ephemeral public key:</strong> <span class="suci-bytes">${result.ephemeral}</span></p>
+            <p><strong>Ephemeral public key:</strong> <span id="suci-ephemeral-key" class="suci-bytes">${result.ephemeral}</span></p>
             <p><strong>Encrypted MSIN bytes:</strong> <span class="suci-bytes">${result.ciphertext}</span></p>
             <p><strong>8-byte MAC:</strong> <span class="suci-bytes">${result.mac}</span></p>
           </div>` : `<p class="mt-3 text-amber-200">The null scheme copies packed MSIN bytes into the output. A nearby observer can read the subscriber digits.</p>`}
@@ -335,7 +335,7 @@ function renderSuci(): string {
       <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5 text-sm text-zinc-200 space-y-2">
         <h3 class="text-lg font-semibold">The privacy boundary</h3>
         <p>Emergency registration uses the null scheme <em>when the phone receives an Identity Request</em>. The null scheme is also used if the home-network public key or allowed-scheme list is not provisioned. In both cases it provides no subscription-identifier confidentiality.</p>
-        <p>A protected SUCI does not hide the home network or routing indicator, and does not by itself stop all radio tracking or authenticate a base station. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
+        <p>Generate twice with the same invented digits to compare the ephemeral public keys. Two different outputs show what happened in these runs. Radio unlinkability also depends on the wider protocol and the information an observer can see. A protected SUCI still exposes the home network and routing indicator. Base station authentication is handled elsewhere in the protocol. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
         <p>Profile A uses classical X25519. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
         <p>Primary source: <a href="${SUCI_SPEC}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline">ETSI TS 133 501 V19.7.0 (August 2026), §6.12.2 and Annex C</a>. The fixed test in this repository checks Annex C.4.3.1's official Profile A values.</p>
       </div>

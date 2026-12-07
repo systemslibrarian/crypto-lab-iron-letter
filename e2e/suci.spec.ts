@@ -60,6 +60,15 @@ test("5G identity exhibit remains accessible at narrow width", async ({ page }) 
   await page.getByRole("tab", { name: "5G identity" }).click();
   await page.getByRole("button", { name: "Generate and send" }).click();
   await expect(page.locator("#suci-last-run")).toContainText("Home network recovered MSIN: 001002086");
+  const ephemeral = page.locator("#suci-ephemeral-key");
+  const firstKey = (await ephemeral.textContent())!;
+  expect(firstKey).toMatch(/^[a-f0-9]{64}$/i);
+  await page.getByRole("button", { name: "Generate and send" }).click();
+  await expect(page.locator("#suci-last-run")).toContainText("Home network recovered MSIN: 001002086");
+  await expect(ephemeral).toHaveText(/^[a-f0-9]{64}$/i);
+  await expect(ephemeral).not.toHaveText(firstKey);
+  await expect(page.getByText(/Radio unlinkability also depends on the wider protocol/)).toBeVisible();
+  await expect(page.getByText(/274012 .* — clear/)).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);
   const horizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);

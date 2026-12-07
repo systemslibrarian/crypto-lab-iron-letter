@@ -1,6 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("the comparison identifies the exported key formats and missing measurements", async ({ page }) => {
+  await page.goto(".");
+  await page.locator("#btn-keygen").click();
+  await expect(page.locator("#seal-recipient-pk")).not.toHaveValue("");
+  await page.locator('[data-tab="compare"]').click();
+
+  await expect(page.getByText("Compare the encodings:").locator("..")).toContainText(
+    /65-byte uncompressed point.*SPKI DER/,
+  );
+  await expect(page.getByRole("img", { name: "ECIES P-256: 65 bytes" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "RSA-2048: size not measured" })).toHaveText(/—/);
+  await expect(page.getByRole("img", { name: "RSA-4096: size not measured" })).toHaveText(/—/);
+});
+
 test("the benchmark reports its own samples and preserves the learner's letter", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 850 });

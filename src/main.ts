@@ -974,10 +974,9 @@ function renderCompare(): string {
           The table gives no point estimate for RSA-4096.
         </p>
         <p class="text-xs text-zinc-300 mt-2 p-3 rounded-lg border border-amber-800 bg-zinc-950">
-          <strong class="text-amber-300">The counterintuitive takeaway:</strong> RSA-2048's far larger key (${fmtBytes(metrics("rsa2048").publicKeySizeBytes)})
-          is actually <em>weaker</em> (~112-bit) than ECIES P-256's 65-byte key (~128-bit). RSA's security grows only very
-          slowly with key size, so bigger RSA keys buy <em>less security per byte</em> than ECC — that is why modern systems
-          reach for elliptic curves.
+          <strong class="text-amber-300">Compare the encodings:</strong> The lab exports a P-256 public key as a
+          65-byte uncompressed point and exports RSA keys as SPKI DER, which includes algorithm and encoding fields.
+          The size rows describe these exported bytes. Use the classical strength row to compare estimated resistance.
         </p>
 
         <!-- Key size visual bar chart -->
@@ -990,12 +989,12 @@ function renderCompare(): string {
                 const max = Math.max(...algos.map((x) => metrics(x).publicKeySizeBytes), 1);
                 const pct = (bytes / max) * 100;
                 return `
-                  <div class="flex items-center gap-3" role="img" aria-label="${labels[a]}: ${bytes} bytes">
+                  <div class="flex items-center gap-3" role="img" aria-label="${labels[a]}: ${bytes ? `${bytes} bytes` : "size not measured"}">
                     <span class="text-xs text-zinc-400 w-20 shrink-0">${labels[a]}</span>
                     <div class="flex-1 key-bar-track rounded-full h-4 overflow-hidden">
                       <div class="h-full key-bar rounded-full transition-all" style="width: ${pct}%"></div>
                     </div>
-                    <span class="text-xs text-zinc-400 w-20 text-right">${bytes} B</span>
+                    <span class="text-xs text-zinc-400 w-20 text-right">${fmtBytes(bytes)}</span>
                   </div>
                 `;
               })

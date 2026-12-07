@@ -38,6 +38,18 @@ describe("5G SUCI Profile A educational exhibit", () => {
     );
   });
 
+  it("bounds the classroom IMSI encrypted field to one through five bytes", async () => {
+    const home = await generateHomeNetworkKeys();
+    for (const [digits, length] of [["7", 41], ["1234567890", 45]] as const) {
+      const run = await sealProfileA(home.publicKey, digits);
+      expect(run.schemeOutput.length).toBe(length);
+      expect(await openProfileA(home.privateKey, run.schemeOutput)).toBe(digits);
+    }
+    await expect(openProfileA(home.privateKey, new Uint8Array(40))).rejects.toThrow("too short");
+    await expect(openProfileA(home.privateKey, new Uint8Array(46))).rejects.toThrow("at most 45 bytes");
+    expect(() => unpackMsin(fromHex("214365870921"))).toThrow("at most five bytes");
+  });
+
   it("uses a fresh X25519 ephemeral value and lets only the home key deconceal", async () => {
     const home = await generateHomeNetworkKeys();
     const wrongHome = await generateHomeNetworkKeys();

@@ -290,7 +290,7 @@ function renderSuci(): string {
         <h3 class="text-lg font-semibold text-zinc-100">Build a conceptual SUCI</h3>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block text-sm text-zinc-200" for="suci-msin">Synthetic subscriber digits (MSIN; example from Annex C.4.3.1)
-            <input id="suci-msin" type="text" inputmode="numeric" autocomplete="off" maxlength="10"
+            <input id="suci-msin" type="text" inputmode="numeric" autocomplete="off" aria-describedby="suci-msin-limit"
               class="mt-2 block w-full rounded border border-zinc-500 bg-zinc-950 p-2 text-zinc-100"
               value="${escapeHtml(suci.msin)}" />
           </label>
@@ -302,6 +302,7 @@ function renderSuci(): string {
             </select>
           </label>
         </div>
+        <p id="suci-msin-limit" class="text-xs text-zinc-300">Enter 1–9 digits. This example uses a three-digit country code and a three-digit network code. A complete IMSI can have at most 15 digits.</p>
         <label class="inline-flex items-center gap-2 text-sm text-zinc-200" for="suci-tamper">
           <input id="suci-tamper" type="checkbox" ${suci.tamper ? "checked" : ""} ${!protectedMode ? "disabled" : ""} />
           Change one encrypted bit in transit (Profile A only)
@@ -313,6 +314,7 @@ function renderSuci(): string {
       <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5" role="status" aria-live="polite">
         <h3 class="text-lg font-semibold text-zinc-100">What travels and what the home network sees</h3>
         <dl class="suci-fields mt-3">
+          <dt>SUPI type</dt><dd>IMSI — clear</dd>
           <dt>Home network identifier</dt><dd>274012 (MCC 274, MNC 012) — clear</dd>
           <dt>Routing indicator</dt><dd>0000 — clear, illustrative value</dd>
           <dt>Protection scheme</dt><dd>${protectedMode ? "1 (Profile A)" : "0 (null)"} — clear</dd>
@@ -349,6 +351,9 @@ async function runSuci(): Promise<void> {
   suci.error = "";
   suci.result = null;
   try {
+    if (!/^[0-9]{1,9}$/.test(msin)) {
+      throw new Error("Enter 1–9 decimal subscriber digits for the 274012 example.");
+    }
     const packed = packMsin(msin);
     if (scenario !== "profile-a") {
       // Annex C.2: null-scheme output is the unmodified scheme-input.

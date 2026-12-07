@@ -8,6 +8,8 @@
 export const SUCI_SPEC =
   "https://www.etsi.org/deliver/etsi_ts/133500_133599/133501/19.07.00_60/ts_133501v190700p.pdf";
 
+const MAX_PACKED_MSIN_BYTES = 5;
+
 export interface ProfileAOutput {
   ephemeralPublic: Uint8Array;
   ciphertext: Uint8Array;
@@ -54,6 +56,7 @@ export function packMsin(msin: string): Uint8Array {
 
 export function unpackMsin(packed: Uint8Array): string {
   if (packed.length === 0) throw new Error("Missing subscriber digits.");
+  if (packed.length > MAX_PACKED_MSIN_BYTES) throw new Error("Packed MSIN must use at most five bytes.");
   let digits = "";
   for (let i = 0; i < packed.length; i++) {
     const low = packed[i]! & 15;
@@ -128,6 +131,9 @@ export async function sealProfileA(homePublic: CryptoKey, msin: string): Promise
 
 export async function openProfileA(homePrivate: CryptoKey, output: Uint8Array): Promise<string> {
   if (output.length < 41) throw new Error("Profile A output is too short.");
+  if (output.length > 40 + MAX_PACKED_MSIN_BYTES) {
+    throw new Error("IMSI-based Profile A output must be at most 45 bytes in this lab.");
+  }
   const ephemeralPublic = output.slice(0, 32);
   const ciphertext = output.slice(32, -8);
   const receivedTag = output.slice(-8);

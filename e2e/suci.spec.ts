@@ -1,6 +1,39 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("the 274012 example enforces the complete IMSI length in both modes", async ({ page }) => {
+  await page.setViewportSize({ width: 380, height: 812 });
+  await page.goto("./");
+  await page.getByRole("tab", { name: "5G identity" }).click();
+  const digits = page.locator("#suci-msin");
+  const output = page.locator("#suci-fields-output");
+  const generate = page.getByRole("button", { name: "Generate and send" });
+  await expect(digits).toHaveAccessibleDescription(/1–9 digits.*at most 15 digits/);
+  await expect(page.getByText("IMSI — clear", { exact: true })).toBeVisible();
+  await digits.fill("123456789");
+  await generate.press("Enter");
+  await expect(output).toHaveText(/^[0-9a-f]{90}$/);
+  await expect(page.locator("#suci-last-run")).toContainText("123456789");
+  await digits.fill("1234567890");
+  await generate.press("Enter");
+  await expect(page.locator("#suci-error")).toHaveText(/1–9 decimal subscriber digits/);
+  await expect(page.locator("#suci-last-run")).toHaveCount(0);
+  await expect(digits).toHaveValue("1234567890");
+
+  await page.getByLabel("Situation").selectOption("null");
+  await generate.press("Enter");
+  await expect(page.locator("#suci-error")).toBeVisible();
+  await digits.fill("123456789");
+  await generate.press("Enter");
+  await expect(output).toHaveText("21436587f9");
+  await digits.fill("7");
+  await generate.press("Enter");
+  await expect(output).toHaveText("f7");
+  const results = await new AxeBuilder({ page }).include("section[aria-labelledby=suci-title]")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations).toEqual([]);
+});
+
 test("editing subscriber digits retires an in-flight Profile A result", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("tab", { name: "5G identity" }).click();

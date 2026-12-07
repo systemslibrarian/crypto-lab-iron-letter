@@ -901,14 +901,14 @@ ${escapeHtml(s.sealDraft)}</textarea>
             ${
               s.eve.privateKeyB64 && s.ciphertext
                 ? `<button id="btn-open-wrong" class="min-h-[44px] px-4 py-2 rounded-lg bg-zinc-800 text-red-300 font-medium text-sm border border-red-500 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-red-400 focus:outline-offset-2">
-                     Try opening with Eve's WRONG key
+                     Try opening with Eve's key
                    </button>`
                 : ""
             }
           </div>
           ${
             s.eve.privateKeyB64 && s.ciphertext
-              ? `<p class="text-xs text-zinc-400">${algo === "ecies"
+              ? `<p class="text-xs text-zinc-400">For a letter sealed to Bob: ${algo === "ecies"
                 ? `A different ${term("ECDH")} shared secret produces a different AES key. The ${term("AES-GCM")} tag check rejects the envelope.`
                 : "The RSA-OAEP unwrap rejects Eve’s private key before the browser tries AES-GCM decryption."}</p>`
               : ""
@@ -1390,11 +1390,10 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   const ciphertextInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement;
   const privKeyB64 = keyInput.value.trim();
   const ctText = ciphertextInput.value.trim();
-  const stillCurrent = () => keyInput.isConnected
-    && keyInput.value.trim() === privKeyB64
-    && ciphertextInput.value.trim() === ctText;
 
   clearOpenResult();
+  const revision = openRevision;
+  const stillCurrent = () => revision === openRevision && keyInput.isConnected;
   s.metrics.decryptTimeMs = 0;
   if (!privKeyB64 || !ctText) {
     showResultMessage("Enter a private key and a sealed envelope to open.", true, "Open rejected");
@@ -1428,40 +1427,44 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   }
 }
 
-// The security-boundary demo: attempt to open Alice's letter to Bob using
-// EVE's private key. This is a REAL decrypt attempt against the real envelope.
-// For ECIES, Eve's ECDH secret differs from Bob's, so the derived AES key is
-// wrong and the GCM tag check fails. For RSA, OAEP unwrap of the key with the
-// wrong modulus fails. Either way, no plaintext is produced — that failure is
-// exactly what asymmetry guarantees.
 async function doOpenWrong(algo: "ecies" | "rsa2048" | "rsa4096") {
-  const s = state[algo];
-  const ctText = (document.getElementById("open-ciphertext") as HTMLTextAreaElement).value.trim() || s.ciphertext;
-  if (!s.eve.privateKeyB64 || !ctText) return;
+  const privateKey = state[algo].eve.privateKeyB64;
+  const input = document.getElementById("open-ciphertext") as HTMLTextAreaElement;
+  const ciphertext = input.value.trim();
 
+  clearOpenResult();
+  const revision = openRevision;
+  const stillCurrent = () => revision === openRevision && input.isConnected;
+  if (!privateKey || !ciphertext) {
+    showResultMessage("Enter a sealed envelope and generate the classroom keys before trying Eve's key.", true, "Eve's attempt — no check");
+    return;
+  }
+
+  let openEnvelope: () => Promise<Uint8Array>;
   try {
     if (algo === "ecies") {
-      const eve = await ecies.importPrivateKey(s.eve.privateKeyB64);
-      const envelope = ecies.deserializeEnvelope(ctText);
-      await ecies.open(eve, envelope);
+      const envelope = ecies.deserializeEnvelope(ciphertext);
+      openEnvelope = async () => ecies.open(await ecies.importPrivateKey(privateKey), envelope);
     } else {
       const keySize = algo === "rsa2048" ? 2048 : 4096;
-      const eve = await rsa.importPrivateKey(s.eve.privateKeyB64);
-      const envelope = rsa.deserializeEnvelope(ctText, keySize as rsa.RsaKeySize);
-      await rsa.open(eve, envelope);
+      const envelope = rsa.deserializeEnvelope(ciphertext, keySize);
+      openEnvelope = async () => rsa.open(await rsa.importPrivateKey(privateKey), envelope);
     }
-    // Reaching here would mean the wrong key decrypted — cryptographically it
-    // should be impossible. Report it honestly rather than hide it.
-    const msg = "Unexpected: Eve's key opened the letter. This should never happen — please report it.";
-    announce(msg);
-    showResultMessage(msg, true, "Eve's attempt");
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "The envelope could not be read.";
+    showResultMessage(`Envelope rejected before decryption. ${detail}`, true, "Eve's attempt — no check");
+    return;
+  }
+
+  try {
+    await openEnvelope();
+    if (stillCurrent()) {
+      showResultMessage("Eve's key opened this envelope. A letter sealed to Eve's public key is meant to open with her private key.", false, "Eve's attempt — opened");
+    }
   } catch {
-    const msg =
-      algo === "ecies"
-        ? "Rejected. Eve's ECDH secret ≠ Bob's, so the AES-GCM authentication tag failed. The wrong private key cannot open the letter — this is asymmetry in action."
-        : "Rejected. RSA-OAEP unwrap with Eve's key failed, so no AES key was recovered. The wrong private key cannot open the letter — this is asymmetry in action.";
-    announce("Decryption with the wrong key failed, as expected.");
-    showResultMessage(msg, true, "Eve's attempt — failed as expected ✓");
+    if (stillCurrent()) {
+      showResultMessage("Eve's key could not open this envelope. A letter sealed to Bob should open with Bob's matching private key.", true, "Eve's attempt — decryption failed");
+    }
   }
 }
 
@@ -1609,7 +1612,10 @@ function bindGlobalListeners() {
   globalListenersBound = true;
 }
 
+let openRevision = 0;
+
 function clearOpenResult() {
+  openRevision++;
   document.getElementById("open-result")?.classList.add("hidden");
   const plaintext = document.getElementById("open-plaintext");
   if (plaintext) plaintext.textContent = "";

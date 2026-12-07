@@ -86,6 +86,58 @@ test('student review: rejected operations retire prior results', async ({ page }
   expect(scan.violations).toEqual([]);
 });
 
+test('Eve checks only the current envelope and distinguishes parse errors from decryption', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').click();
+  await expect(page.locator('#seal-recipient-pk')).not.toHaveValue('');
+  await page.locator('#seal-message').fill('Classroom letter for Bob');
+  await page.locator('#btn-seal').click();
+  const ciphertext = page.locator('#open-ciphertext');
+  await expect(ciphertext).not.toHaveValue('');
+  const valid = await ciphertext.inputValue();
+  const eve = page.locator('#btn-open-wrong');
+  const result = page.locator('#open-result');
+
+  await ciphertext.fill('');
+  await eve.click();
+  await expect(result).toContainText('no check');
+  await ciphertext.fill('AA');
+  await eve.click();
+  await expect(result).toContainText('Envelope rejected before decryption.');
+  await expect(result).not.toContainText('tag check failed');
+
+  await ciphertext.fill(valid);
+  await eve.click();
+  await expect(result).toContainText("Eve's key could not open this envelope.");
+
+  await page.evaluate(() => {
+    const decrypt = crypto.subtle.decrypt;
+    crypto.subtle.decrypt = async (...args) => {
+      crypto.subtle.decrypt = decrypt;
+      const resumed = new Promise<void>(resolve => {
+        window.addEventListener('finish-eve-check', () => resolve(), { once: true });
+        document.body.dataset.pendingEveCheck = 'yes';
+      });
+      await resumed;
+      return decrypt.apply(crypto.subtle, args);
+    };
+  });
+  await eve.click();
+  await expect(page.locator('body')).toHaveAttribute('data-pending-eve-check', 'yes');
+  await expect(result).toBeHidden();
+  await page.getByRole('button', { name: 'Open with entered key' }).click();
+  await expect(result).toContainText('Classroom letter for Bob');
+  await page.evaluate(() => window.dispatchEvent(new Event('finish-eve-check')));
+  await expect(eve).toBeEnabled();
+  await expect(result).toContainText('Classroom letter for Bob');
+
+  const scan = await new AxeBuilder({ page }).include('#open-result')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+});
+
 test('student review: the signature glossary separates verification and identity', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('./');

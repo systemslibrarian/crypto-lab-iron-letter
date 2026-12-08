@@ -1,6 +1,34 @@
 import { knownAnswerVectors } from "../src/__tests__/fixtures";
+import { createPublicKey } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+
+test('the public-key controls explain their actual encodings', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('./');
+  await page.locator('#btn-keygen').click();
+  const bobKey = page.getByRole('region', { name: "Bob's public key value" });
+  await expect(bobKey).toBeVisible();
+  const point = Buffer.from((await bobKey.innerText()).trim(), 'base64url');
+  expect(point).toHaveLength(65);
+  expect(point[0]).toBe(0x04);
+  const pointTerm = bobKey.locator('..').getByRole('note').first();
+  await pointTerm.focus();
+  await expect(pointTerm).toBeFocused();
+  await expect(pointTerm).toHaveAccessibleDescription(/raw P-256 encoding.*65 bytes.*32-byte x and y/);
+  await expect(page.locator('label[for="seal-recipient-pk"]')).toContainText('uncompressed point');
+  const scan = await new AxeBuilder({ page }).include('#seal-recipient-pk').include('label[for="seal-recipient-pk"]').analyze();
+  expect(scan.violations).toEqual([]);
+
+  await page.locator('[data-tab="rsa2048"]').click();
+  await page.locator('#btn-keygen').click();
+  await expect(bobKey).toBeVisible({ timeout: 20_000 });
+  const der = Buffer.from((await bobKey.innerText()).trim(), 'base64url');
+  const rsa = createPublicKey({ key: der, format: 'der', type: 'spki' });
+  expect(rsa.asymmetricKeyDetails?.modulusLength).toBe(2048);
+  await expect(bobKey.locator('..').getByRole('note').first()).toHaveAccessibleDescription(/SubjectPublicKeyInfo/);
+  await expect(page.locator('label[for="seal-recipient-pk"]')).toContainText('SPKI');
+});
 
 test('the boot self-check leaves an open lesson dialog in place', async ({ page }) => {
   await page.addInitScript(() => {

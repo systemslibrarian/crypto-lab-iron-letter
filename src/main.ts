@@ -408,6 +408,8 @@ const GLOSSARY: Record<string, string> = {
     "Optimal Asymmetric Encryption Padding: the randomized padding that makes RSA encryption safe (never encrypt raw RSA without it).",
   SPKI:
     "SubjectPublicKeyInfo: the standard DER byte format WebCrypto exports a public key in.",
+  "uncompressed point":
+    "The raw P-256 encoding used here is 65 bytes: 04, followed by the 32-byte x and y coordinates. SPKI is a separate structure that wraps the point with algorithm information.",
   PKCS8:
     "PKCS#8: the standard DER byte format WebCrypto exports a private key in.",
   "AES-GCM":
@@ -750,6 +752,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
   // key — never your own — forces the learner to grapple with "I encrypt to
   // SOMEONE ELSE's public key", which is the entire meaning of asymmetry.
   const recipientPublicKey = s.recipientB64 ?? s.bob.publicKeyB64;
+  const publicKeyFormat = () => algo === "ecies" ? term("uncompressed point") : term("SPKI");
   const algoLabel =
     algo === "ecies" ? "ECIES P-256" : algo === "rsa2048" ? "RSA-2048" : "RSA-4096";
 
@@ -781,11 +784,11 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
             ? `
           <div class="mt-4 space-y-3">
             <div>
-              <div class="text-xs text-zinc-400 block mb-1"><span class="text-emerald-300 font-semibold">Bob's</span> Public Key (${m.publicKeySizeBytes} bytes, ${algo === "ecies" ? term("SPKI", "uncompressed point") : term("SPKI")}) — the default recipient key</div>
+              <div class="text-xs text-zinc-400 block mb-1"><span class="text-emerald-300 font-semibold">Bob's</span> Public Key (${m.publicKeySizeBytes} bytes, ${publicKeyFormat()}) — the default recipient key</div>
               <div class="font-mono text-xs text-emerald-400 bg-zinc-950 p-3 rounded-lg break-all max-h-24 overflow-y-auto" tabindex="0" role="region" aria-label="Bob's public key value">${escapeHtml(s.bob.publicKeyB64)}</div>
             </div>
             <div>
-              <div class="text-xs text-zinc-400 block mb-1"><span class="text-sky-300 font-semibold">Alice's</span> Public Key (${m.publicKeySizeBytes} bytes) — ${m.keygenTimeMs.toFixed(1)}ms keygen</div>
+              <div class="text-xs text-zinc-400 block mb-1"><span class="text-sky-300 font-semibold">Alice's</span> Public Key (${m.publicKeySizeBytes} bytes, ${publicKeyFormat()}) — ${m.keygenTimeMs.toFixed(1)}ms keygen</div>
               <div class="font-mono text-xs text-emerald-400 bg-zinc-950 p-3 rounded-lg break-all max-h-24 overflow-y-auto" tabindex="0" role="region" aria-label="Alice's public key value">${escapeHtml(s.publicKeyB64)}</div>
             </div>
             <div>
@@ -819,7 +822,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         <p class="text-xs text-zinc-400 mb-4">The recipient field starts with <span class="text-emerald-300 font-semibold">Bob’s public key</span>. Sealing uses the key currently entered. To open the result, use its matching private key.</p>
         <div class="space-y-3">
           <div>
-            <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key (${term("base64url", "base64url")})</label>
+            <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key (${publicKeyFormat()}, ${term("base64url")})</label>
             <input id="seal-recipient-pk" type="text" value="${escapeHtml(recipientPublicKey)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste recipient's public key..."

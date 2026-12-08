@@ -795,7 +795,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
               <div class="text-xs text-zinc-400 block mb-1"><span class="text-sky-300 font-semibold">Alice's</span> Private Key (${m.privateKeySizeBytes} bytes, ${term("PKCS8")})</div>
               <details>
                 <summary class="min-h-[44px] flex items-center text-xs text-zinc-400 cursor-pointer hover:text-zinc-300">Reveal private key</summary>
-                <p class="text-xs text-zinc-300">This exportable classroom key is held in the browser. Copying it into a URL or log can expose it. Browser scripts and extensions can also expose it.</p>
+                <p class="text-xs text-zinc-300">This exportable classroom key is held in the browser. The clipboard, URLs and logs can retain copies. Browser scripts and extensions can also expose it.</p>
                 <div class="font-mono text-xs text-red-400 bg-zinc-950 p-3 rounded-lg break-all mt-1 max-h-24 overflow-y-auto" tabindex="0" role="region" aria-label="Alice's private key value">${escapeHtml(s.privateKeyB64)}</div>
               </details>
             </div>
@@ -885,10 +885,11 @@ ${escapeHtml(s.sealDraft)}</textarea>
         <div class="space-y-3">
           <div>
             <label for="open-privkey" class="text-xs text-zinc-400 block mb-1">Private Key (${term("PKCS8")}, ${term("base64url", "base64url")})</label>
-            <input id="open-privkey" type="text" value="${escapeHtml(s.bob.privateKeyB64)}"
+            <input id="open-privkey" type="text" aria-describedby="open-key-scope" value="${escapeHtml(s.bob.privateKeyB64)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
-              placeholder="Paste your private key..."
+              placeholder="Paste a matching classroom private key..."
             />
+            <p id="open-key-scope" class="mt-1 text-xs text-zinc-300">Use classroom keys only. This field holds exportable key bytes in the page. Browser scripts or extensions can read them, and copying them can leave copies in the clipboard, URLs or logs.</p>
           </div>
           <div>
             <label for="open-ciphertext" class="text-xs text-zinc-400 block mb-1">Ciphertext</label>

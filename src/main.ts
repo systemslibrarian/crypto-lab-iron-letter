@@ -857,7 +857,7 @@ ${escapeHtml(s.sealDraft)}</textarea>
               ? `
             <div id="seal-output" class="mt-3">
               <div class="flex items-center justify-between mb-1">
-                <div class="text-xs text-zinc-400">Last successful seal (${m.ciphertextSizeBytes} bytes) — ${m.encryptTimeMs.toFixed(1)}ms</div>
+                <div class="text-xs text-zinc-400">Last successful seal (${m.ciphertextSizeBytes} binary envelope bytes) — ${m.encryptTimeMs.toFixed(1)}ms</div>
                 <button id="btn-copy-ct" aria-label="Copy ciphertext to clipboard" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                   <span aria-hidden="true">📋</span> Copy
                 </button>
@@ -946,11 +946,11 @@ function renderCompare(): string {
         </button>
       </div>
       <p class="text-xs text-zinc-400 mb-4">
-        This browser run generates one benchmark keypair per algorithm and measures ${BENCH_ITERATIONS} sequential Seal and Open operations each.
-        These wall-clock samples vary with the browser, device and load.
+        The benchmark generates one recipient keypair per algorithm and seals the same ${BENCH_MESSAGE.byteLength} plaintext bytes ${BENCH_ITERATIONS} times. Open repeats the last envelope sealed by that algorithm ${BENCH_ITERATIONS} times.
+        Wall-clock samples vary with the browser, device and load.
       </p>
       <p id="benchmark-source" role="status" class="text-xs text-zinc-400 mb-4">
-        ${benchmarkRunning ? "Measuring with separate benchmark keys." : benchmarkFailed ? "Benchmark did not finish. Workbench measurements are shown when available." : benchmarkResults ? "Showing this browser’s completed benchmark run." : "Workbench measurements are shown when available."}
+        ${benchmarkRunning ? "Measuring with separate benchmark keys." : benchmarkFailed ? "Benchmark did not finish. Workbench measurements may use different plaintext lengths." : benchmarkResults ? "Showing this browser’s completed benchmark run." : "Workbench measurements may use different plaintext lengths."}
       </p>
       ${
         !hasData
@@ -970,7 +970,7 @@ function renderCompare(): string {
               ${compareRow("Public key size", algos.map((a) => fmtBytes(metrics(a).publicKeySizeBytes)))}
               ${compareRow("Private key size", algos.map((a) => fmtBytes(metrics(a).privateKeySizeBytes)))}
               ${compareRow(benchmarkResults ? "Seal time (median, min–max)" : "Encrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].seal) : fmtMs(state[a].metrics.encryptTimeMs)))}
-              ${compareRow("Ciphertext size", algos.map((a) => fmtBytes(metrics(a).ciphertextSizeBytes)))}
+              ${compareRow("Binary envelope size", algos.map((a) => fmtBytes(metrics(a).ciphertextSizeBytes)))}
               ${compareRow(benchmarkResults ? "Open time (median, min–max)" : "Decrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].open) : fmtMs(state[a].metrics.decryptTimeMs)))}
             </tbody>
           </table>
@@ -985,7 +985,7 @@ function renderCompare(): string {
         <p class="text-xs text-zinc-300 mt-2 p-3 rounded-lg border border-amber-800 bg-zinc-950">
           <strong class="text-amber-300">Compare the encodings:</strong> The lab exports a P-256 public key as a
           65-byte uncompressed point and exports RSA keys as SPKI DER, which includes algorithm and encoding fields.
-          The size rows describe these exported bytes. Use the classical strength row to compare estimated resistance.
+          Key sizes count the exported bytes. Envelope sizes include lab headers where present, the ephemeral public key or wrapped AES key, the IV, ciphertext and authentication tag. The copyable base64url text encodes these same bytes and has a different length. Use the classical strength row to compare estimated resistance.
         </p>
 
         <!-- Key size visual bar chart -->

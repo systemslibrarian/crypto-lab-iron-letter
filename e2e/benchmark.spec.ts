@@ -6,6 +6,7 @@ test("the comparison identifies the exported key formats and missing measurement
   await page.locator("#btn-keygen").click();
   await expect(page.locator("#seal-recipient-pk")).not.toHaveValue("");
   await page.locator('[data-tab="compare"]').click();
+  await expect(page.locator('#benchmark-source')).toContainText('may use different plaintext lengths');
 
   await expect(page.getByText("Compare the encodings:").locator("..")).toContainText(
     /65-byte uncompressed point.*SPKI DER/,
@@ -45,6 +46,16 @@ test("the benchmark reports its own samples and preserves the learner's letter",
 
   await page.locator('[data-tab="compare"]').click();
   await expect(page.locator("#benchmark-source")).toContainText("completed benchmark run");
+  await expect(page.getByText(/70 plaintext bytes/)).toContainText('Open repeats the last envelope sealed by that algorithm');
+  const envelopeSizes = page.getByRole('row').filter({ hasText: 'Binary envelope size' });
+  const plaintextBytes = Buffer.byteLength('Iron Letter benchmark — the quick brown fox jumps over the lazy dog.');
+  await expect(envelopeSizes.getByRole('cell')).toHaveText([
+    'Binary envelope size', `${plaintextBytes + 4 + 65 + 12 + 16} B`,
+    `${plaintextBytes + 2048 / 8 + 12 + 16} B`, `${plaintextBytes + 4096 / 8 + 12 + 16} B`,
+  ]);
+  const workbenchBytes = Buffer.from(envelope, 'base64url').byteLength;
+  expect(workbenchBytes).toBe(Buffer.byteLength('An ordinary classroom letter') + 4 + 65 + 12 + 16);
+  expect(envelope.length).toBeGreaterThan(workbenchBytes);
   const strength = page.getByRole("row").filter({ hasText: "Classical strength" });
   await expect(strength.getByRole("cell")).toHaveText([
     "Classical strength", "~128 bits", "~112 bits", "128–192-bit reference bracket",

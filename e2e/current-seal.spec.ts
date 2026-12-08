@@ -70,7 +70,71 @@ test('the Iron Letter workbench distinguishes the default key sample from a seal
 
   await page.getByText('Reveal private key', { exact: true }).click();
   const matchingPrivate = page.getByRole('region', { name: "Alice's private key value" });
-  await page.locator('#open-privkey').fill(await matchingPrivate.innerText());
+  const classroomPrivateKey = await matchingPrivate.innerText();
+  const ciphertext = page.locator('#open-ciphertext');
+  const existingLetter = await ciphertext.inputValue();
+  const customRecipient = await recipient.inputValue();
+  const previousAlice = await senderPublic.innerText();
+  await page.locator('#btn-keygen').click();
+  await expect(senderPublic).not.toHaveText(previousAlice);
+  await expect(recipient).toHaveValue(customRecipient);
+  await expect(ciphertext).toHaveValue(existingLetter);
+  await page.locator('#open-privkey').fill(classroomPrivateKey);
   await page.getByRole('button', { name: 'Open with entered key' }).click();
   await expect(page.locator('#open-plaintext')).toHaveText('Classroom round trip to a second generated key');
+});
+
+test('regenerating the default recipient retires the previous and pending seals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  const generate = page.locator('#btn-keygen');
+  const recipient = page.locator('#seal-recipient-pk');
+  const message = page.locator('#seal-message');
+  const ciphertext = page.locator('#open-ciphertext');
+  const sealOutput = page.locator('#seal-output');
+
+  await generate.click();
+  await expect(recipient).not.toHaveValue('');
+  await message.fill('Café 🔒');
+  await page.locator('#btn-seal').click();
+  await expect(sealOutput).toBeVisible();
+  expect(Buffer.from(await ciphertext.inputValue(), 'base64url').length).toBe(107);
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-plaintext')).toHaveText('Café 🔒');
+
+  const oldRecipient = await recipient.inputValue();
+  await generate.click();
+  await expect(recipient).not.toHaveValue(oldRecipient);
+  await expect(sealOutput).toHaveCount(0);
+  await expect(ciphertext).toHaveValue('');
+  await expect(message).toHaveValue('Café 🔒');
+
+  await page.evaluate(() => {
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    crypto.subtle.encrypt = async (...args) => {
+      crypto.subtle.encrypt = encrypt;
+      await new Promise<void>(resolve => {
+        window.addEventListener('resume-old-seal', () => resolve(), { once: true });
+        document.body.dataset.sealPaused = 'true';
+      });
+      const sealed = await encrypt(...args);
+      document.body.dataset.sealPaused = 'false';
+      return sealed;
+    };
+  });
+  await page.locator('#btn-seal').click();
+  await expect(page.locator('body')).toHaveAttribute('data-seal-paused', 'true');
+  const nextRecipient = await recipient.inputValue();
+  await generate.click();
+  await expect(recipient).not.toHaveValue(nextRecipient);
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-old-seal')));
+  await expect(page.locator('body')).toHaveAttribute('data-seal-paused', 'false');
+  await expect(sealOutput).toHaveCount(0);
+  await expect(ciphertext).toHaveValue('');
+
+  await page.locator('#btn-seal').click();
+  await expect(sealOutput).toBeVisible();
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-plaintext')).toHaveText('Café 🔒');
 });

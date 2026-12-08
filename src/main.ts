@@ -1178,7 +1178,7 @@ function bindEvents() {
   // Keygen
   document.getElementById("btn-keygen")?.addEventListener("click", async (e) => {
     await withBusy(e.currentTarget as HTMLButtonElement, "Generating…", () => doKeygen(algo));
-    render();
+    if (currentTab === algo) render();
   });
 
   // An edited draft and recipient retire any previously sealed output.
@@ -1273,6 +1273,12 @@ function bindEvents() {
 
 async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
   const s = state[algo];
+  const replaceBob = (bob: AlgoState["bob"]) => {
+    if (s.recipientB64 === null && s.bob.publicKeyB64 !== bob.publicKeyB64) {
+      retireSealResult(s, currentTab === algo);
+    }
+    s.bob = bob;
+  };
   if (algo === "ecies") {
     // Generate THREE independent keypairs so the two-party model is real:
     //   Alice  = "You" (the historical publicKey/privateKey fields; sender)
@@ -1292,7 +1298,7 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
     s.privateKey = aliceKp.privateKey;
     s.publicKeyB64 = aliceEx.publicKeyB64;
     s.privateKeyB64 = aliceEx.privateKeyB64;
-    s.bob = { publicKey: bobKp.publicKey, privateKey: bobKp.privateKey, publicKeyB64: bobEx.publicKeyB64, privateKeyB64: bobEx.privateKeyB64 };
+    replaceBob({ publicKey: bobKp.publicKey, privateKey: bobKp.privateKey, publicKeyB64: bobEx.publicKeyB64, privateKeyB64: bobEx.privateKeyB64 });
     s.eve = { publicKey: eveKp.publicKey, privateKey: eveKp.privateKey, publicKeyB64: eveEx.publicKeyB64, privateKeyB64: eveEx.privateKeyB64 };
     s.metrics.keygenTimeMs = timeMs;
     s.metrics.publicKeySizeBytes = aliceEx.publicKeyRaw.byteLength;
@@ -1316,7 +1322,7 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
     s.privateKey = aliceKp.privateKey;
     s.publicKeyB64 = aliceEx.publicKeyB64;
     s.privateKeyB64 = aliceEx.privateKeyB64;
-    s.bob = { publicKey: bobKp.publicKey, privateKey: bobKp.privateKey, publicKeyB64: bobEx.publicKeyB64, privateKeyB64: bobEx.privateKeyB64 };
+    replaceBob({ publicKey: bobKp.publicKey, privateKey: bobKp.privateKey, publicKeyB64: bobEx.publicKeyB64, privateKeyB64: bobEx.privateKeyB64 });
     s.eve = { publicKey: eveKp.publicKey, privateKey: eveKp.privateKey, publicKeyB64: eveEx.publicKeyB64, privateKeyB64: eveEx.privateKeyB64 };
     s.metrics.keygenTimeMs = timeMs;
     s.metrics.publicKeySizeBytes = aliceEx.publicKeySpki.byteLength;
@@ -1325,15 +1331,17 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
   }
 }
 
-function retireSealResult(s: AlgoState) {
+function retireSealResult(s: AlgoState, visible = true) {
+  const previousCiphertext = s.ciphertext;
   s.sealRevision++;
-  const openInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement | null;
-  if (openInput?.value.trim() === s.ciphertext) openInput.value = "";
   s.sealStatus = null;
   s.ciphertext = "";
   s.metrics.ciphertextSizeBytes = 0;
   s.metrics.encryptTimeMs = 0;
   s.metrics.decryptTimeMs = 0;
+  if (!visible) return;
+  const openInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement | null;
+  if (openInput?.value.trim() === previousCiphertext) openInput.value = "";
   document.getElementById("seal-output")?.remove();
   document.getElementById("seal-error")?.remove();
   const copyStatus = document.getElementById("ciphertext-copy-status");

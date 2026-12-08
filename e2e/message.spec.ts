@@ -30,5 +30,19 @@ for (const tab of ["ecies", "rsa2048", "rsa4096"]) {
     await expect(plaintext).toBeVisible();
     expect(await plaintext.textContent()).toBe(message);
     await expect(plaintext).toHaveCSS("white-space", "pre-wrap");
+    const scope = page.locator("#open-authentication-scope");
+    await expect(scope).toBeVisible();
+    await expect(scope).toContainText("The AES-GCM tag verified with this letter’s content key.");
+    await expect(scope).toContainText("Anyone with the recipient’s public key can seal a letter.");
+    await expect(scope).toContainText("a verified signature tied to the sender’s identity");
+    const resultScan = await new AxeBuilder({ page }).include("#open-result")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(resultScan.violations).toEqual([]);
+
+    await encoded.fill("");
+    await expect(scope).toBeHidden();
+    await page.locator("#btn-open").click();
+    await expect(page.locator("#open-result")).toContainText("Open rejected");
+    await expect(scope).toBeHidden();
   });
 }

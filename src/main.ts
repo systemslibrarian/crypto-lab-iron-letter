@@ -916,6 +916,10 @@ ${escapeHtml(s.sealDraft)}</textarea>
           <div id="open-result" class="hidden mt-3" aria-live="polite">
             <div class="result-label text-xs text-zinc-400 block mb-1">Decrypted Message</div>
             <div id="open-plaintext" style="white-space: pre-wrap; overflow-wrap: anywhere" class="text-sm text-zinc-100 bg-zinc-950 p-3 rounded-lg border border-emerald-800"></div>
+            <p id="open-authentication-scope" class="mt-2 text-xs text-zinc-300" hidden>
+              The AES-GCM tag verified with this letter’s content key. Anyone with the recipient’s public key can seal a letter.
+              Establishing who sent it requires separate evidence, such as a verified signature tied to the sender’s identity.
+            </p>
           </div>
         </div>
       </section>
@@ -1625,8 +1629,11 @@ function showResultMessage(message: string, isError: boolean, label = "Decrypted
   const resultDiv = document.getElementById("open-result");
   const ptDiv = document.getElementById("open-plaintext");
   const labelEl = resultDiv?.querySelector(".result-label");
+  const authenticationScope = document.getElementById("open-authentication-scope");
 
-  if (!resultDiv || !ptDiv || !labelEl) return;
+  if (!resultDiv || !ptDiv || !labelEl || !authenticationScope) return;
+
+  authenticationScope.hidden = isError;
 
   labelEl.textContent = label;
   ptDiv.textContent = message;

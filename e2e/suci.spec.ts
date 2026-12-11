@@ -38,6 +38,11 @@ test("editing subscriber digits retires an in-flight Profile A result", async ({
   await page.goto("./");
   await page.getByRole("tab", { name: "5G identity" }).click();
   await expect(page.getByText("Running WebCrypto self-check...")).toHaveCount(0);
+  const generate = page.getByRole("button", { name: "Generate and send" });
+  const result = page.locator("#suci-last-run");
+  const output = page.locator("#suci-fields-output");
+  await generate.click();
+  await expect(result).toContainText("Home network recovered MSIN: 001002086");
   await page.evaluate(() => {
     const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
     crypto.subtle.encrypt = async (...args) => {
@@ -52,16 +57,17 @@ test("editing subscriber digits retires an in-flight Profile A result", async ({
     };
   });
 
-  const generate = page.getByRole("button", { name: "Generate and send" });
   await generate.click();
   await expect(page.locator("html")).toHaveAttribute("data-profile-a-waiting", "true");
+  await expect(result).toHaveCount(0);
+  await expect(output).toHaveText("Generating a new scheme output…");
   await page.locator("#suci-msin").fill("1234567");
   await page.evaluate(() => window.dispatchEvent(new Event("continue-profile-a")));
   await expect(generate).toBeEnabled();
-  await expect(page.locator("#suci-last-run")).toHaveCount(0);
-  await expect(page.locator("#suci-fields-output")).toHaveText("Generate to see the actual bytes.");
+  await expect(result).toHaveCount(0);
+  await expect(output).toHaveText("Generate to see the actual bytes.");
   await generate.click();
-  await expect(page.locator("#suci-last-run")).toContainText("Home network recovered MSIN: 1234567");
+  await expect(result).toContainText("Home network recovered MSIN: 1234567");
 });
 
 test("5G identity exhibit creates fresh Profile A outputs and shows null and tamper limits", async ({ page }) => {

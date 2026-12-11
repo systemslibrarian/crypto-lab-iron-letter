@@ -345,11 +345,19 @@ function renderSuci(): string {
   `;
 }
 
+function clearSuciResult(placeholder: string): void {
+  suci.error = "";
+  suci.result = null;
+  document.getElementById("suci-last-run")?.remove();
+  document.getElementById("suci-error")?.remove();
+  const output = document.getElementById("suci-fields-output");
+  if (output) output.textContent = placeholder;
+}
+
 async function runSuci(): Promise<void> {
   const runId = ++suciRunId;
   const { msin, scenario, tamper } = suci;
-  suci.error = "";
-  suci.result = null;
+  clearSuciResult("Generating a new scheme output…");
   try {
     if (!/^[0-9]{1,9}$/.test(msin)) {
       throw new Error("Enter 1–9 decimal subscriber digits for the 274012 example.");
@@ -1138,12 +1146,7 @@ function bindEvents() {
   if (currentTab === "suci") {
     const clearPreviousSuciResult = () => {
       suciRunId += 1;
-      suci.result = null;
-      suci.error = "";
-      document.getElementById("suci-last-run")?.remove();
-      document.getElementById("suci-error")?.remove();
-      const output = document.getElementById("suci-fields-output");
-      if (output) output.textContent = "Generate to see the actual bytes.";
+      clearSuciResult("Generate to see the actual bytes.");
     };
     (document.getElementById("suci-msin") as HTMLInputElement | null)?.addEventListener("input", (event) => {
       suci.msin = (event.currentTarget as HTMLInputElement).value;

@@ -186,3 +186,50 @@ test('Seal keeps its keyboard focus and name through a failed request and retry'
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('Open keeps its keyboard focus and name through a failed request and retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').click();
+  await expect(page.locator('#seal-recipient-pk')).not.toHaveValue('');
+  await page.locator('#seal-message').fill('Classroom café');
+  await page.locator('#btn-seal').click();
+  await expect(page.locator('#open-ciphertext')).not.toHaveValue('');
+  await page.evaluate(() => {
+    const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+    crypto.subtle.decrypt = async (...args) => {
+      const count = Number(document.body.dataset.openCalls ?? 0) + 1;
+      document.body.dataset.openCalls = String(count);
+      if (count === 1) {
+        await new Promise<void>(resolve => {
+          document.addEventListener('finish-open', () => resolve(), { once: true });
+        });
+        throw new Error('Classroom decryption did not finish');
+      }
+      return decrypt(...args);
+    };
+  });
+  const open = page.locator('#btn-open');
+  await open.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-open-calls', '1');
+  await expect(open).toBeFocused();
+  await expect(open).toHaveAccessibleName('Open with entered key');
+  await expect(open).toHaveAttribute('aria-busy', 'true');
+  await expect(open).toBeDisabled();
+  await expect(page.locator('#open-result')).toBeHidden();
+  await page.keyboard.press('Space');
+  await expect(page.locator('body')).toHaveAttribute('data-open-calls', '1');
+
+  await page.evaluate(() => document.dispatchEvent(new Event('finish-open')));
+  await expect(page.locator('#open-result')).toContainText('Open rejected');
+  await expect(open).toBeFocused();
+  await expect(open).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#open-plaintext')).toHaveText('Classroom café');
+  await expect(open).toBeFocused();
+  await expect(page.locator('body')).toHaveAttribute('data-open-calls', '2');
+  const scan = await new AxeBuilder({ page }).include('#btn-open').include('#open-result')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+});

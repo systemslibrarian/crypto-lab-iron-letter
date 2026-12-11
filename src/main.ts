@@ -910,7 +910,7 @@ ${escapeHtml(s.sealDraft)}</textarea>
             >${escapeHtml(s.ciphertext)}</textarea>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button id="btn-open" class="min-h-[44px] px-4 py-2 rounded-lg bg-violet-500 text-zinc-950 font-medium text-sm hover:bg-violet-400 transition-colors focus:outline-2 focus:outline-violet-400 focus:outline-offset-2">
+            <button id="btn-open" class="min-h-[44px] px-4 py-2 rounded-lg bg-violet-500 text-zinc-950 font-medium text-sm hover:bg-violet-400 aria-disabled:opacity-60 transition-colors focus:outline-2 focus:outline-violet-400 focus:outline-offset-2">
               Open with entered key
             </button>
             ${
@@ -1237,7 +1237,16 @@ function bindEvents() {
 
   // Open
   document.getElementById("btn-open")?.addEventListener("click", async (e) => {
-    await withBusy(e.currentTarget as HTMLButtonElement, "Opening…", () => doOpen(algo));
+    const button = e.currentTarget as HTMLButtonElement;
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    try {
+      await doOpen(algo);
+    } finally {
+      button.removeAttribute("aria-busy");
+      button.removeAttribute("aria-disabled");
+    }
   });
 
   // Open with the WRONG (Eve's) private key — proves asymmetry by failing loudly.

@@ -54,6 +54,7 @@ interface AlgoState {
   recipientB64: string | null; // recipient override from an edit or deep link
   sealDraft: string;
   sealRevision: number;
+  sealBusy: boolean;
 }
 
 function emptyParty(): Party {
@@ -80,7 +81,7 @@ function emptyAlgoState(): AlgoState {
     publicKey: null, privateKey: null, publicKeyB64: "", privateKeyB64: "",
     bob: emptyParty(), eve: emptyParty(),
     ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, recipientB64: null,
-    sealDraft: "", sealRevision: 0,
+    sealDraft: "", sealRevision: 0, sealBusy: false,
   };
 }
 
@@ -855,7 +856,9 @@ ${escapeHtml(s.sealDraft)}</textarea>
                the resting fill to emerald-600 (relative luminance 0.238, inside
                the 0.190-0.263 window the two rules leave) satisfies rest, hover
                and both themes at once. -->
-          <button id="btn-seal" class="min-h-[44px] px-4 py-2 rounded-lg bg-emerald-600 text-zinc-950 font-medium text-sm hover:bg-emerald-500 transition-colors focus:outline-2 focus:outline-emerald-400 focus:outline-offset-2">
+          <button id="btn-seal"
+            ${s.sealBusy ? 'aria-busy="true" aria-disabled="true"' : ""}
+            class="aria-busy:cursor-progress min-h-[44px] px-4 py-2 rounded-lg bg-emerald-600 text-zinc-950 font-medium text-sm hover:bg-emerald-500 transition-colors focus:outline-2 focus:outline-emerald-400 focus:outline-offset-2">
             Seal Letter
           </button>
           ${
@@ -1198,8 +1201,33 @@ function bindEvents() {
     retireSealResult(s);
   });
   document.getElementById("btn-seal")?.addEventListener("click", async (e) => {
-    await withBusy(e.currentTarget as HTMLButtonElement, "Sealing…", () => doSeal(algo));
-    if (currentTab === algo) render();
+    if (s.sealBusy) return;
+    const button = e.currentTarget as HTMLButtonElement;
+    s.sealBusy = true;
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    announce("Sealing letter…");
+    const seal = doSeal(algo);
+    const revision = s.sealRevision;
+    try {
+      await seal;
+    } finally {
+      s.sealBusy = false;
+      if (currentTab === algo && revision !== s.sealRevision) {
+        const current = document.getElementById("btn-seal");
+        current?.removeAttribute("aria-busy");
+        current?.removeAttribute("aria-disabled");
+        if (document.getElementById("status-announcer")?.textContent === "Sealing letter…") announce("");
+      } else if (currentTab === algo) {
+        const focusedId = document.activeElement?.id;
+        const dialogOpen = document.querySelector("#modal-how:not(.hidden)") !== null;
+        const status = document.getElementById("status-announcer")?.textContent;
+        render();
+        if (dialogOpen) document.getElementById("modal-how")?.classList.remove("hidden");
+        if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
+        announce(status === "Sealing letter…" ? "" : status ?? "");
+      }
+    }
   });
 
   // Clear the verdict when either input no longer matches the result.

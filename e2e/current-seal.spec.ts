@@ -31,6 +31,7 @@ test('editing the Iron Letter draft retires a pending seal and preserves the new
   await expect(page.locator('#btn-seal')).toBeEnabled();
   await expect.soft(ciphertext).toHaveValue('', { timeout: 750 });
   await expect.soft(draft).toHaveValue('Second classroom message', { timeout: 750 });
+  await expect(draft).toBeFocused();
 
   await draft.fill('Second classroom message');
   await page.locator('#btn-seal').click();
@@ -137,4 +138,51 @@ test('regenerating the default recipient retires the previous and pending seals'
   await expect(sealOutput).toBeVisible();
   await page.locator('#btn-open').click();
   await expect(page.locator('#open-plaintext')).toHaveText('Café 🔒');
+});
+
+test('Seal keeps its keyboard focus and name through a failed request and retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').click();
+  await expect(page.locator('#seal-recipient-pk')).not.toHaveValue('');
+  await page.locator('#seal-message').fill('Classroom café');
+  await page.evaluate(() => {
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    crypto.subtle.encrypt = async (...args) => {
+      const count = Number(document.body.dataset.sealCalls ?? 0) + 1;
+      document.body.dataset.sealCalls = String(count);
+      if (count === 1) {
+        await new Promise<void>(resolve => {
+          document.addEventListener('finish-seal', () => resolve(), { once: true });
+        });
+        throw new Error('Classroom encryption did not finish');
+      }
+      return encrypt(...args);
+    };
+  });
+  const seal = page.locator('#btn-seal');
+  await seal.press('Enter');
+  await expect(page.locator('body')).toHaveAttribute('data-seal-calls', '1');
+  await expect(seal).toBeFocused();
+  await expect(seal).toHaveAccessibleName('Seal Letter');
+  await expect(seal).toHaveAttribute('aria-busy', 'true');
+  await expect(seal).toBeDisabled();
+  await page.keyboard.press('Space');
+  await expect(page.locator('body')).toHaveAttribute('data-seal-calls', '1');
+  await page.evaluate(() => document.dispatchEvent(new Event('finish-seal')));
+  await expect(page.locator('#seal-error')).toHaveText('Classroom encryption did not finish');
+  await expect(page.locator('#open-ciphertext')).toHaveValue('');
+  await expect(seal).toBeFocused();
+  await expect(seal).toBeEnabled();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#open-ciphertext')).not.toHaveValue('');
+  await expect(seal).toBeFocused();
+  await expect(page.locator('#status-announcer')).toContainText('Letter sealed');
+  await expect(page.locator('body')).toHaveAttribute('data-seal-calls', '2');
+  await page.locator('#btn-open').press('Enter');
+  await expect(page.locator('#open-plaintext')).toHaveText('Classroom café');
+  const scan = await new AxeBuilder({ page }).include('#btn-seal').include('#seal-output')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
 });

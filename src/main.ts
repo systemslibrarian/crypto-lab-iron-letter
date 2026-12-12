@@ -339,7 +339,7 @@ function renderSuci(): string {
         <h3 class="text-lg font-semibold">The privacy boundary</h3>
         <p>Emergency registration uses the null scheme <em>when the phone receives an Identity Request</em>. The null scheme is also used if the home-network public key or allowed-scheme list is not provisioned. In both cases it provides no subscription-identifier confidentiality.</p>
         <p>Generate twice with the same invented digits to compare the ephemeral public keys. Two different outputs show what happened in these runs. Radio unlinkability also depends on the wider protocol and the information an observer can see. A protected SUCI still exposes the home network and routing indicator. Base station authentication is handled elsewhere in the protocol. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
-        <p>Profile A uses classical X25519. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
+        <p>Profile A relies on X25519 for subscriber-identifier confidentiality. This is classical elliptic-curve protection and gives no post-quantum confidentiality guarantee. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
         <p>Primary source: <a href="${SUCI_SPEC}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline">ETSI TS 133 501 V19.7.0 (August 2026), §6.12.2 and Annex C</a>. The fixed test in this repository checks Annex C.4.3.1's official Profile A values.</p>
       </div>
     </section>

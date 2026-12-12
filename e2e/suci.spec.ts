@@ -10,6 +10,7 @@ test("the 274012 example enforces the complete IMSI length in both modes", async
   const generate = page.getByRole("button", { name: "Generate and send" });
   await expect(digits).toHaveAccessibleDescription(/1–9 digits.*at most 15 digits/);
   await expect(page.getByText("IMSI — clear", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Profile A relies on X25519/)).toContainText("no post-quantum confidentiality guarantee");
   await digits.fill("123456789");
   await generate.press("Enter");
   await expect(output).toHaveText(/^[0-9a-f]{90}$/);

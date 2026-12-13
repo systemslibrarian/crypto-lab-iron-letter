@@ -146,6 +146,7 @@ const suci: {
   home: null, result: null, error: "",
 };
 let suciRunId = 0;
+let suciBusy = false;
 
 // ── UI Rendering ─────────────────────────────────────────────────────
 
@@ -278,7 +279,6 @@ function renderTab(id: Tab, label: string): string {
 
 function renderSuci(): string {
   const protectedMode = suci.scenario === "profile-a";
-  const result = suci.result;
   return `
     <section class="space-y-5" aria-labelledby="suci-title">
       <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5">
@@ -308,11 +308,30 @@ function renderSuci(): string {
           <input id="suci-tamper" type="checkbox" ${suci.tamper ? "checked" : ""} ${!protectedMode ? "disabled" : ""} />
           Change one encrypted bit in transit (Profile A only)
         </label>
-        <div><button id="suci-build" type="button" class="rounded border border-amber-500 px-4 py-2 text-amber-200 hover:bg-amber-950">Generate and send</button></div>
+        <div><button id="suci-build" type="button" ${suciBusy ? 'aria-busy="true" aria-disabled="true"' : ""} class="rounded border border-amber-500 px-4 py-2 text-amber-200 hover:bg-amber-950">Generate and send</button></div>
         <p class="text-xs text-zinc-300">Use invented digits only. Each Profile A run creates a fresh ephemeral X25519 key. Values and the simulated home-network key stay in this browser session. Requires WebCrypto X25519 support.</p>
       </div>
 
-      <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5" role="status" aria-live="polite">
+      <div id="suci-transmission" class="rounded-lg border border-zinc-700 bg-zinc-900 p-5" role="status" aria-live="polite">
+        ${renderSuciTransmission()}
+      </div>
+
+      <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5 text-sm text-zinc-200 space-y-2">
+        <h3 class="text-lg font-semibold">The privacy boundary</h3>
+        <p>Emergency registration uses the null scheme <em>when the phone receives an Identity Request</em>. The null scheme is also used if the home-network public key or allowed-scheme list is not provisioned. In both cases it provides no subscription-identifier confidentiality.</p>
+        <p>Generate twice with the same invented digits to compare the ephemeral public keys. Two different outputs show what happened in these runs. Radio unlinkability also depends on the wider protocol and the information an observer can see. A protected SUCI still exposes the home network and routing indicator. Base station authentication is handled elsewhere in the protocol. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
+        <p>A fresh ephemeral key gives each new encryption fresh inputs. Replay protection and legacy-network fallback depend on the wider protocol. Privacy can also depend on whether network responses reveal information about a chosen subscriber identifier. These limits are discussed in <a href="https://doi.org/10.1109/TrustCom/BigDataSE.2018.00149" class="text-amber-300 underline">Khan, Dowling and Martin (2018), §3.2</a>.</p>
+        <p>Profile A relies on X25519 for subscriber-identifier confidentiality. This is classical elliptic-curve protection and gives no post-quantum confidentiality guarantee. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
+        <p>Primary source: <a href="${SUCI_SPEC}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline">ETSI TS 133 501 V19.7.0 (August 2026), §6.12.2 and Annex C</a>. The fixed test in this repository checks Annex C.4.3.1's official Profile A values.</p>
+      </div>
+    </section>
+  `;
+}
+
+function renderSuciTransmission(): string {
+  const protectedMode = suci.scenario === "profile-a";
+  const result = suci.result;
+  return `
         <h3 class="text-lg font-semibold text-zinc-100">What travels and what the home network sees</h3>
         <dl class="suci-fields mt-3">
           <dt>SUPI type</dt><dd>IMSI — clear</dd>
@@ -320,7 +339,7 @@ function renderSuci(): string {
           <dt>Routing indicator</dt><dd>0000 — clear, illustrative value</dd>
           <dt>Protection scheme</dt><dd>${protectedMode ? "1 (Profile A)" : "0 (null)"} — clear</dd>
           <dt>Home network key identifier</dt><dd>${protectedMode ? "illustrative 01" : "default for null scheme"} — clear</dd>
-          <dt>Scheme output</dt><dd id="suci-fields-output" class="suci-bytes">${result ? escapeHtml(result.schemeOutput) : "Generate to see the actual bytes."}</dd>
+          <dt>Scheme output</dt><dd id="suci-fields-output" class="suci-bytes">${result ? escapeHtml(result.schemeOutput) : suci.error ? "No scheme output generated." : "Generate to see the actual bytes."}</dd>
         </dl>
         ${suci.error ? `<p id="suci-error" class="mt-3 text-red-300">${escapeHtml(suci.error)}</p>` : ""}
         ${result ? `<div id="suci-last-run">
@@ -333,16 +352,6 @@ function renderSuci(): string {
             ${result.rejected ? "Home network: MAC check failed; altered output rejected before deconcealment." : `Home network recovered MSIN: <strong>${escapeHtml(result.recovered)}</strong>.`}
           </p>
         </div>` : ""}
-      </div>
-
-      <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5 text-sm text-zinc-200 space-y-2">
-        <h3 class="text-lg font-semibold">The privacy boundary</h3>
-        <p>Emergency registration uses the null scheme <em>when the phone receives an Identity Request</em>. The null scheme is also used if the home-network public key or allowed-scheme list is not provisioned. In both cases it provides no subscription-identifier confidentiality.</p>
-        <p>Generate twice with the same invented digits to compare the ephemeral public keys. Two different outputs show what happened in these runs. Radio unlinkability also depends on the wider protocol and the information an observer can see. A protected SUCI still exposes the home network and routing indicator. Base station authentication is handled elsewhere in the protocol. This panel models IMSI-based fields, not a complete 5G NAS encoder, Profile B, operator provisioning, or the whole 5G authentication protocol.</p>
-        <p>Profile A relies on X25519 for subscriber-identifier confidentiality. This is classical elliptic-curve protection and gives no post-quantum confidentiality guarantee. Its standardized 64-bit tag limits the protection against guessed tags, regardless of the longer HMAC key.</p>
-        <p>Primary source: <a href="${SUCI_SPEC}" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline">ETSI TS 133 501 V19.7.0 (August 2026), §6.12.2 and Annex C</a>. The fixed test in this repository checks Annex C.4.3.1's official Profile A values.</p>
-      </div>
-    </section>
   `;
 }
 
@@ -395,7 +404,8 @@ async function runSuci(): Promise<void> {
     if (runId !== suciRunId) return;
     suci.error = error instanceof Error ? error.message : "Could not run the SUCI demonstration.";
   }
-  if (currentTab === "suci") render();
+  const transmission = document.getElementById("suci-transmission");
+  if (transmission) transmission.innerHTML = renderSuciTransmission();
 }
 
 // ── Teaching helpers: glossary, hex, byte-layout strip ───────────────
@@ -1158,14 +1168,28 @@ function bindEvents() {
     (document.getElementById("suci-scenario") as HTMLSelectElement | null)?.addEventListener("change", (event) => {
       suci.scenario = (event.currentTarget as HTMLSelectElement).value as SuciScenario;
       clearPreviousSuciResult();
-      render();
+      const tamper = document.getElementById("suci-tamper") as HTMLInputElement;
+      tamper.disabled = suci.scenario !== "profile-a";
+      document.getElementById("suci-transmission")!.innerHTML = renderSuciTransmission();
     });
     (document.getElementById("suci-tamper") as HTMLInputElement | null)?.addEventListener("change", (event) => {
       suci.tamper = (event.currentTarget as HTMLInputElement).checked;
       clearPreviousSuciResult();
     });
-    document.getElementById("suci-build")?.addEventListener("click", (event) => {
-      void withBusy(event.currentTarget as HTMLButtonElement, "Generating…", runSuci);
+    document.getElementById("suci-build")?.addEventListener("click", async (event) => {
+      if (suciBusy) return;
+      suciBusy = true;
+      const button = event.currentTarget as HTMLButtonElement;
+      button.setAttribute("aria-disabled", "true");
+      button.setAttribute("aria-busy", "true");
+      try {
+        await runSuci();
+      } finally {
+        suciBusy = false;
+        const current = document.getElementById("suci-build");
+        current?.removeAttribute("aria-disabled");
+        current?.removeAttribute("aria-busy");
+      }
     });
     return;
   }

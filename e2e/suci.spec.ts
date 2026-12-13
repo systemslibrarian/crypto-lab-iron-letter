@@ -1,6 +1,35 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("the 5G controls keep focus while replacing the current result", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("tab", { name: "5G identity" }).click();
+  const situation = page.getByLabel("Situation");
+  const generate = page.getByRole("button", { name: "Generate and send" });
+  const digits = page.locator("#suci-msin");
+  const output = page.locator("#suci-fields-output");
+
+  await generate.press("Enter");
+  await expect(page.locator("#suci-last-run")).toContainText("Home network recovered MSIN: 001002086");
+  await expect(generate).toBeFocused();
+
+  await situation.focus();
+  await situation.selectOption("null");
+  await expect(situation).toBeFocused();
+  await expect(output).toHaveText("Generate to see the actual bytes.");
+  await expect(page.getByRole("checkbox", { name: /Change one encrypted bit/ })).toBeDisabled();
+  await digits.fill("1234567890");
+  await generate.press("Enter");
+  await expect(page.locator("#suci-error")).toBeVisible();
+  await expect(output).toHaveText("No scheme output generated.");
+  await expect(generate).toBeFocused();
+  await digits.fill("7");
+  await generate.press("Enter");
+  await expect(output).toHaveText("f7");
+  await expect(generate).toBeFocused();
+  await expect(page.getByText(/fresh ephemeral key gives each new encryption/)).toContainText("Replay protection and legacy-network fallback");
+});
+
 test("the 274012 example enforces the complete IMSI length in both modes", async ({ page }) => {
   await page.setViewportSize({ width: 380, height: 812 });
   await page.goto("./");

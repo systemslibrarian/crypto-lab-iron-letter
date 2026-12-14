@@ -43,8 +43,10 @@ test("the 274012 example enforces the complete IMSI length in both modes", async
   await digits.fill("123456789");
   await generate.press("Enter");
   await expect(output).toHaveText(/^[0-9a-f]{90}$/);
+  await expect(page.locator("#suci-output-size")).toHaveText("Scheme output: 45 bytes (32-byte ephemeral public key, 5 encrypted MSIN bytes, 8-byte MAC). The clear fields above are separate.");
   await expect(page.locator("#suci-last-run")).toContainText("123456789");
   await digits.fill("1234567890");
+  await expect(page.locator("#suci-output-size")).toHaveCount(0);
   await generate.press("Enter");
   await expect(page.locator("#suci-error")).toHaveText(/1–9 decimal subscriber digits/);
   await expect(page.locator("#suci-last-run")).toHaveCount(0);
@@ -56,9 +58,11 @@ test("the 274012 example enforces the complete IMSI length in both modes", async
   await digits.fill("123456789");
   await generate.press("Enter");
   await expect(output).toHaveText("21436587f9");
+  await expect(page.locator("#suci-output-size")).toHaveText("Scheme output: 5 packed MSIN bytes in the clear. The clear fields above are separate.");
   await digits.fill("7");
   await generate.press("Enter");
   await expect(output).toHaveText("f7");
+  await expect(page.locator("#suci-output-size")).toHaveText("Scheme output: 1 packed MSIN byte in the clear. The clear fields above are separate.");
   const results = await new AxeBuilder({ page }).include("section[aria-labelledby=suci-title]")
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);

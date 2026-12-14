@@ -343,6 +343,10 @@ function renderSuciTransmission(): string {
         </dl>
         ${suci.error ? `<p id="suci-error" class="mt-3 text-red-300">${escapeHtml(suci.error)}</p>` : ""}
         ${result ? `<div id="suci-last-run">
+          <p id="suci-output-size" class="mt-3 text-sm text-zinc-200">${protectedMode
+            ? `Scheme output: ${result.schemeOutput.length / 2} bytes (32-byte ephemeral public key, ${result.ciphertext.length / 2} encrypted MSIN ${result.ciphertext.length === 2 ? "byte" : "bytes"}, 8-byte MAC). The clear fields above are separate.`
+            : `Scheme output: ${result.schemeOutput.length / 2} packed MSIN ${result.schemeOutput.length === 2 ? "byte" : "bytes"} in the clear. The clear fields above are separate.`
+          }</p>
           ${protectedMode ? `<div class="mt-4 text-xs text-zinc-200 space-y-2">
             <p><strong>Ephemeral public key:</strong> <span id="suci-ephemeral-key" class="suci-bytes">${result.ephemeral}</span></p>
             <p><strong>Encrypted MSIN bytes:</strong> <span class="suci-bytes">${result.ciphertext}</span></p>

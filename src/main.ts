@@ -437,8 +437,6 @@ const GLOSSARY: Record<string, string> = {
     "PKCS#8: the standard DER byte format WebCrypto exports a private key in.",
   "AES-GCM":
     "AES in Galois/Counter Mode: authenticated encryption. The 16-byte tag verifies integrity — decryption with the wrong key fails loudly instead of returning garbage.",
-  "symmetric-equivalent bits":
-    "How many bits of a symmetric key (like AES) would give the same brute-force resistance. 128-bit ≈ 3.4×10^38 operations. It lets you compare RSA and ECC key strength on one scale.",
   base64url:
     "URL-safe Base64 text encoding of raw bytes (uses - and _ instead of + and /, no padding). Just a way to print binary keys/ciphertext as ASCII.",
   ECDSA:
@@ -1005,7 +1003,9 @@ function renderCompare(): string {
           </table>
         </div>
         <p class="text-xs text-zinc-400 mt-3">
-          These are approximate classical ${term("symmetric-equivalent bits", "symmetric-equivalent bits")}.
+          These approximate classical strengths compare attack effort using exhaustive symmetric-key search as a reference.
+          A uniform 128-bit key has 2<sup>128</sup> possible values. A search without repeated guesses takes about
+          2<sup>127</sup> guesses on average.
           <a class="underline" href="https://doi.org/10.6028/NIST.SP.800-57pt1r5">NIST SP 800-57 Part 1 Rev. 5, Table 2</a>
           lists about 128 bits for P-256 and 112 bits for RSA-2048. RSA-4096 lies between the listed
           3,072-bit and 7,680-bit RSA moduli for the 128-bit and 192-bit categories, respectively.

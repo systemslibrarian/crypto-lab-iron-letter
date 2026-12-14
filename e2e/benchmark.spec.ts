@@ -8,6 +8,14 @@ test("the comparison identifies the exported key formats and missing measurement
   await page.locator('[data-tab="compare"]').click();
   await expect(page.locator('#benchmark-source')).toContainText('may use different plaintext lengths');
 
+  const strengthExplanation = page.getByText('These approximate classical strengths', { exact: false });
+  await expect(strengthExplanation).toBeVisible();
+  await expect(strengthExplanation).toContainText(/2\s*128\s*possible values/);
+  await expect(strengthExplanation).toContainText(/2\s*127\s*guesses on average/);
+  await expect(strengthExplanation.getByRole('link')).toHaveAttribute(
+    'href', 'https://doi.org/10.6028/NIST.SP.800-57pt1r5',
+  );
+
   await expect(page.getByText("Compare the encodings:").locator("..")).toContainText(
     /65-byte uncompressed point.*SPKI DER/,
   );

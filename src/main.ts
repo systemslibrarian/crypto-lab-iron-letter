@@ -428,7 +428,7 @@ const GLOSSARY: Record<string, string> = {
   ephemeral:
     "A fresh keypair used for one seal. The envelope carries its public key. The private key stays local to the sealing operation. Web Crypto gives this lesson no guarantee that the browser erases the key material from memory.",
   OAEP:
-    "Optimal Asymmetric Encryption Padding: the randomized padding that makes RSA encryption safe (never encrypt raw RSA without it).",
+    "Optimal Asymmetric Encryption Padding: a randomized encoding used before applying RSA. This workbench uses it to wrap a fresh AES key.",
   SPKI:
     "SubjectPublicKeyInfo: the standard DER byte format WebCrypto exports a public key in.",
   "uncompressed point":
@@ -1097,8 +1097,8 @@ function renderHowItWorksModal(): string {
               <p>3. Encrypt the message with AES-256-GCM using a fresh 12-byte IV and a 16-byte tag</p>
               <p>4. Lab-local output: wrapped AES key ‖ IV ‖ ciphertext and tag</p>
             </div>
-            <p class="mt-2 text-zinc-400 text-xs">Lab-generated RSA keys use public exponent 65537. The browser supplies the randomness for key generation, OAEP and the IV. The lesson shows their outputs. The selected tab supplies the modulus size for parsing this local envelope. Typical SPKI public-key sizes are 294 bytes for RSA-2048 and 550 bytes for RSA-4096.</p>
-            <p class="mt-2 text-zinc-400 text-xs"><a class="underline" href="https://www.rfc-editor.org/rfc/rfc8017.html#section-7.1">RFC 8017 §7.1</a> defines the OAEP encoding. The OAEP input is the AES key. AES-GCM handles the message bytes.</p>
+            <p class="mt-2 text-zinc-400 text-xs">Lab-generated RSA keys use public exponent 65537. The browser supplies the randomness for key generation, OAEP and the IV. The lesson shows their outputs. Evaluating the browser's random generator requires separate evidence. The selected tab supplies the modulus size for parsing this local envelope. Typical SPKI public-key sizes are 294 bytes for RSA-2048 and 550 bytes for RSA-4096.</p>
+            <p class="mt-2 text-zinc-400 text-xs"><a class="underline" href="https://www.rfc-editor.org/rfc/rfc8017.html#section-7.1">RFC 8017 §7.1</a> defines the ${term("OAEP")} encoding. The OAEP input is the AES key. AES-GCM handles the message bytes.</p>
           </div>
 
           <div>

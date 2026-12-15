@@ -218,6 +218,9 @@ test('student review: RSA workbench keeps imported key sizes in their own tabs',
   await expect(dialog).toContainText('MGF1-SHA-256');
   await expect(dialog).toContainText('empty label');
   await expect(dialog).toContainText('65537');
+  await expect(dialog).toContainText("Evaluating the browser's random generator requires separate evidence.");
+  await expect(dialog.locator('.gloss-term[aria-describedby^="gloss-oaep-"]'))
+    .toHaveAccessibleDescription(/randomized encoding.*wrap a fresh AES key/);
   const report = await new AxeBuilder({ page }).include('[role="dialog"]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(report.violations).toEqual([]);

@@ -825,7 +825,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
               <button id="btn-copy-url" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                 <span aria-hidden="true">📋</span> Copy share URL
               </button>
-              <button id="btn-qr" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
+              <button id="btn-qr" aria-controls="qr-container" aria-expanded="false" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                 <span aria-hidden="true">📱</span> QR Code
               </button>
             </div>
@@ -1113,6 +1113,22 @@ function renderHowItWorksModal(): string {
 
 // ── Event Binding ────────────────────────────────────────────────────
 
+function renderShareQr(algo: "ecies" | "rsa2048" | "rsa4096") {
+  const button = document.getElementById("btn-qr")!;
+  const container = document.getElementById("qr-container")!;
+  const visible = qrVisible[algo];
+  button.setAttribute("aria-expanded", String(visible));
+  container.classList.toggle("hidden", !visible);
+  if (!visible) return;
+
+  try {
+    container.innerHTML = generateQrSvg(buildShareUrl(state[algo].publicKeyB64, algo));
+  } catch {
+    container.innerHTML = '<p class="text-xs text-amber-400">This share URL could not be encoded as a QR code. Use “Copy share URL” instead.</p>';
+    announce("This share URL could not be encoded as a QR code. Use Copy share URL instead.");
+  }
+}
+
 function bindEvents() {
   document.getElementById("btn-theme")?.addEventListener("click", () => {
     const nextTheme: Theme = getCurrentTheme() === "dark" ? "light" : "dark";
@@ -1201,14 +1217,7 @@ function bindEvents() {
   if (currentTab === "compare") return;
   const algo = currentTab;
 
-  // Restore QR content if it was visible before re-render
-  if (qrVisible[algo] && state[algo].publicKeyB64) {
-    const container = document.getElementById("qr-container");
-    if (container) {
-      const url = buildShareUrl(state[algo].publicKeyB64, algo);
-      container.innerHTML = generateQrSvg(url, 200);
-    }
-  }
+  if (state[algo].publicKeyB64) renderShareQr(algo);
 
   // Keygen
   document.getElementById("btn-keygen")?.addEventListener("click", async (e) => {
@@ -1303,38 +1312,9 @@ function bindEvents() {
   bindClipboardCopy("btn-copy-ct", "ciphertext-copy-status", "Ciphertext", () => s.ciphertext);
   bindClipboardCopy("btn-copy-url", "share-copy-status", "Share URL", () => buildShareUrl(s.publicKeyB64, algo));
 
-  // QR code
   document.getElementById("btn-qr")?.addEventListener("click", () => {
-    const container = document.getElementById("qr-container")!;
     qrVisible[algo] = !qrVisible[algo];
-    if (!qrVisible[algo]) {
-      container.classList.add("hidden");
-      return;
-    }
-    const url = buildShareUrl(state[algo].publicKeyB64, algo);
-    try {
-      container.innerHTML = generateQrSvg(url, 200);
-    } catch {
-      // This encoder tops out at version 20 / EC level M, which is 669 bytes.
-      // An RSA-4096 SPKI public key is ~550 bytes, and base64url expands that to
-      // ~734 before the share URL's own ~50 characters are added — so it does
-      // not fit, `pickVersion` throws, and until this catch existed the button
-      // silently did nothing at all: no QR, no message, no error.
-      //
-      // Saying so is better than hiding it, because "the key does not fit in a
-      // QR code" is this lab's entire argument for elliptic curves, stated in
-      // the most concrete form available. ECIES P-256's 65-byte key fits with
-      // room to spare.
-      container.innerHTML = `<p class="text-xs text-amber-400 max-w-prose">
-        This ${algo === "rsa4096" ? "RSA-4096" : "RSA-2048"} public key is too large to fit in a QR code
-        (${state[algo].metrics.publicKeySizeBytes} bytes, ~${Math.ceil((state[algo].metrics.publicKeySizeBytes * 4) / 3)} base64url characters;
-        a QR code of this kind holds 669). Use “Copy share URL” instead — or generate an
-        ECIES P-256 key, whose 65 bytes fit easily. That difference is the whole
-        point of the comparison.
-      </p>`;
-      announce("This public key is too large to fit in a QR code. Use Copy share URL instead.");
-    }
-    container.classList.remove("hidden");
+    renderShareQr(algo);
   });
 }
 

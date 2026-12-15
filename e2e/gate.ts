@@ -479,21 +479,13 @@ async function driveAlgo(
   await expect(disclosure).toHaveAttribute('open', '');
   await scan(page, `${theme} / ${tab} / private key revealed`);
 
-  // The QR panel. RSA-4096's public key does not fit in a QR code at all — 550
-  // bytes of SPKI is ~734 base64url characters against this encoder's 669-byte
-  // ceiling — so that tab renders an explanation instead of a code. Both are
-  // real states with real content, and both are asserted rather than assumed:
-  // asserting only the `<svg>` is how the throw that used to happen here went
-  // unnoticed, and asserting only "not empty" would let it come back.
   await page.locator('#btn-qr').click();
-  if (tab === 'rsa4096') {
-    await expect(page.locator('#qr-container')).toContainText('too large to fit in a QR code');
-  } else {
-    await expect(page.locator('#qr-container svg')).toBeVisible();
-  }
+  await expect(page.getByRole('img', { name: 'QR code encoding the share URL for this public key' })).toBeVisible();
+  await expect(page.locator('#btn-qr')).toHaveAttribute('aria-expanded', 'true');
   await scan(page, `${theme} / ${tab} / QR panel shown`);
   await page.locator('#btn-qr').click();
   await expect(page.locator('#qr-container')).toBeHidden();
+  await expect(page.locator('#btn-qr')).toHaveAttribute('aria-expanded', 'false');
   await scan(page, `${theme} / ${tab} / QR panel hidden again`);
 
   await page.locator('#seal-message').fill('Meet at the docks at midnight.');

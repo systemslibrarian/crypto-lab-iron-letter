@@ -55,6 +55,8 @@ interface AlgoState {
   sealDraft: string;
   sealRevision: number;
   sealBusy: boolean;
+  openKeyDraft: string | null;
+  openCiphertextDraft: string | null;
 }
 
 function emptyParty(): Party {
@@ -81,7 +83,7 @@ function emptyAlgoState(): AlgoState {
     publicKey: null, privateKey: null, publicKeyB64: "", privateKeyB64: "",
     bob: emptyParty(), eve: emptyParty(),
     ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, recipientB64: null,
-    sealDraft: "", sealRevision: 0, sealBusy: false,
+    sealDraft: "", sealRevision: 0, sealBusy: false, openKeyDraft: null, openCiphertextDraft: null,
   };
 }
 
@@ -904,11 +906,11 @@ ${escapeHtml(s.sealDraft)}</textarea>
       <!-- Open Panel -->
       <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
         <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📬</span> Open (Decrypt)</h2>
-        <p class="text-xs text-zinc-400 mb-4">The private-key field starts with <span class="text-emerald-300 font-semibold">Bob’s key</span>. If the recipient public key changed, enter its matching private key here.</p>
+        <p class="text-xs text-zinc-400 mb-4">The fields start with Bob’s private key and the current seal. If the recipient changed, enter its matching private key. Edits stay in this tab until reset or reload.</p>
         <div class="space-y-3">
           <div>
             <label for="open-privkey" class="text-xs text-zinc-400 block mb-1">Private Key (${term("PKCS8")}, ${term("base64url", "base64url")})</label>
-            <input id="open-privkey" type="text" aria-describedby="open-key-scope" value="${escapeHtml(s.bob.privateKeyB64)}"
+            <input id="open-privkey" type="text" aria-describedby="open-key-scope" value="${escapeHtml(s.openKeyDraft ?? s.bob.privateKeyB64)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste a matching classroom private key..."
             />
@@ -919,11 +921,15 @@ ${escapeHtml(s.sealDraft)}</textarea>
             <textarea id="open-ciphertext" rows="3"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-sm font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400 resize-y"
               placeholder="Paste ciphertext here..."
-            >${escapeHtml(s.ciphertext)}</textarea>
+            >
+${escapeHtml(s.openCiphertextDraft ?? s.ciphertext)}</textarea>
           </div>
           <div class="flex flex-wrap gap-2">
             <button id="btn-open" class="min-h-[44px] px-4 py-2 rounded-lg bg-violet-500 text-zinc-950 font-medium text-sm hover:bg-violet-400 aria-disabled:opacity-60 transition-colors focus:outline-2 focus:outline-violet-400 focus:outline-offset-2">
               Open with entered key
+            </button>
+            <button id="btn-open-reset" class="min-h-[44px] px-4 py-2 rounded-lg bg-zinc-800 text-zinc-200 text-sm border border-zinc-500 hover:bg-zinc-700 focus:outline-2 focus:outline-violet-400 focus:outline-offset-2">
+              Reset Open fields
             </button>
             ${
               s.eve.privateKeyB64 && s.ciphertext
@@ -1267,10 +1273,24 @@ function bindEvents() {
     }
   });
 
-  // Clear the verdict when either input no longer matches the result.
-  for (const id of ["open-privkey", "open-ciphertext"]) {
-    document.getElementById(id)?.addEventListener("input", clearOpenResult);
-  }
+  const openKey = document.querySelector<HTMLInputElement>("#open-privkey")!;
+  const openCiphertext = document.querySelector<HTMLTextAreaElement>("#open-ciphertext")!;
+  openKey.addEventListener("input", () => {
+    s.openKeyDraft = openKey.value;
+    clearOpenResult();
+  });
+  openCiphertext.addEventListener("input", () => {
+    s.openCiphertextDraft = openCiphertext.value;
+    clearOpenResult();
+  });
+  document.getElementById("btn-open-reset")?.addEventListener("click", () => {
+    s.openKeyDraft = null;
+    s.openCiphertextDraft = null;
+    openKey.value = s.bob.privateKeyB64;
+    openCiphertext.value = s.ciphertext;
+    clearOpenResult();
+    announce("Open fields reset to Bob’s key and the current seal.");
+  });
 
   // Open
   document.getElementById("btn-open")?.addEventListener("click", async (e) => {
@@ -1381,7 +1401,6 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
 }
 
 function retireSealResult(s: AlgoState, visible = true) {
-  const previousCiphertext = s.ciphertext;
   s.sealRevision++;
   s.sealStatus = null;
   s.ciphertext = "";
@@ -1390,7 +1409,7 @@ function retireSealResult(s: AlgoState, visible = true) {
   s.metrics.decryptTimeMs = 0;
   if (!visible) return;
   const openInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement | null;
-  if (openInput?.value.trim() === previousCiphertext) openInput.value = "";
+  if (openInput && s.openCiphertextDraft === null) openInput.value = "";
   document.getElementById("seal-output")?.remove();
   document.getElementById("seal-error")?.remove();
   const copyStatus = document.getElementById("ciphertext-copy-status");

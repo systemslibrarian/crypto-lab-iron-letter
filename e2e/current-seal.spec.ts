@@ -85,6 +85,48 @@ test('the Iron Letter workbench distinguishes the default key sample from a seal
   await expect(page.locator('#open-plaintext')).toHaveText('Classroom round trip to a second generated key');
 });
 
+test('Open keeps a classroom draft across tabs and resets to the current seal on request', async ({ page }) => {
+  await page.goto('.');
+  await page.locator('#btn-keygen').click();
+  const message = page.locator('#seal-message');
+  const key = page.locator('#open-privkey');
+  const ciphertext = page.locator('#open-ciphertext');
+  const result = page.locator('#open-result');
+  await expect(key).not.toHaveValue('');
+  const bobKey = await key.inputValue();
+
+  await message.fill('First classroom letter');
+  await page.locator('#btn-seal').click();
+  await expect(ciphertext).not.toHaveValue('');
+  const firstSeal = await ciphertext.inputValue();
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-plaintext')).toHaveText('First classroom letter');
+
+  await key.fill('');
+  await ciphertext.fill(`\n${firstSeal}`);
+  await expect(result).toBeHidden();
+  await page.getByRole('tab', { name: 'Compare', exact: true }).click();
+  await page.getByRole('tab', { name: 'ECIES-style P-256', exact: true }).click();
+  await expect(key).toHaveValue('');
+  await expect(ciphertext).toHaveValue(`\n${firstSeal}`);
+
+  await message.fill('Second classroom letter');
+  await page.locator('#btn-seal').click();
+  await expect(page.locator('#seal-output')).toBeVisible();
+  await expect(ciphertext).toHaveValue(`\n${firstSeal}`);
+  await page.getByRole('button', { name: 'Reset Open fields' }).press('Enter');
+  await expect(key).toHaveValue(bobKey);
+  await expect(ciphertext).not.toHaveValue(`\n${firstSeal}`);
+  await expect(result).toBeHidden();
+  await page.locator('#btn-open').click();
+  await expect(page.locator('#open-plaintext')).toHaveText('Second classroom letter');
+
+  const scan = await new AxeBuilder({ page })
+    .include('#open-privkey').include('#open-ciphertext').include('#btn-open-reset')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+});
+
 test('regenerating the default recipient retires the previous and pending seals', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('.');

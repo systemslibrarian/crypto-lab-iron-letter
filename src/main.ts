@@ -487,9 +487,7 @@ function toHex(bytes: Uint8Array): string {
 }
 
 // A labelled, color-coded byte-layout strip mapping the envelope structure onto
-// the REAL byte counts. Widths are proportional to segment size, so the RSA
-// wrapped-key segment visibly dominates while ECIES's ephemeral-key segment is
-// tiny — the concrete embodiment of "hybrid encryption".
+// Segment widths show byte shares. The legend carries the exact counts.
 interface ByteSeg {
   label: string;
   bytes: number;
@@ -498,15 +496,11 @@ interface ByteSeg {
 }
 
 function renderByteStrip(segs: ByteSeg[], caption: string): string {
-  const total = segs.reduce((n, s) => n + s.bytes, 0) || 1;
+  const total = segs.reduce((n, s) => n + s.bytes, 0);
   const bars = segs
-    .map((seg) => {
-      const pct = Math.max((seg.bytes / total) * 100, 6); // floor so tiny segs stay visible
-      return `<div class="byte-seg ${seg.cls}" style="flex:0 0 ${pct}%" title="${escapeHtml(seg.desc)}">
-        <span class="byte-seg-label">${escapeHtml(seg.label)}</span>
-        <span class="byte-seg-bytes">${seg.bytes} B</span>
-      </div>`;
-    })
+    .map((seg) =>
+      `<div class="byte-seg ${seg.cls}" style="flex:0 0 ${(seg.bytes / total) * 100}%" title="${escapeHtml(seg.desc)}"></div>`
+    )
     .join("");
   const legend = segs
     .map(

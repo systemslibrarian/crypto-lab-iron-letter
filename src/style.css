@@ -254,32 +254,14 @@ html[data-theme="light"] .gloss-term:focus-visible {
 
 /* ── Byte-layout strip ─────────────────────────────────────────────── */
 .byte-strip {
-  min-height: 3rem;
+  min-height: 0.875rem;
 }
 .byte-seg {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0.4rem 0.25rem;
   min-width: 0;
-  text-align: center;
-  border-right: 1px solid rgba(0, 0, 0, 0.35);
-  overflow: hidden;
+  box-shadow: inset -1px 0 rgba(0, 0, 0, 0.35);
 }
 .byte-seg:last-child {
-  border-right: none;
-}
-.byte-seg-label {
-  font-size: 0.62rem;
-  font-weight: 600;
-  line-height: 1.05;
-  white-space: normal;
-  word-break: break-word;
-}
-.byte-seg-bytes {
-  font-size: 0.6rem;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  box-shadow: none;
 }
 .byte-swatch {
   display: inline-block;

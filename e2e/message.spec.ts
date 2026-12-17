@@ -15,10 +15,21 @@ for (const tab of ["ecies", "rsa2048", "rsa4096"]) {
     await page.locator("#btn-seal").click();
     const encoded = page.locator("#open-ciphertext");
     await expect(encoded).not.toHaveValue("");
+    const envelope = Buffer.from(await encoded.inputValue(), "base64url");
+    const segments = tab === "ecies" ? [4, 65, 12] : [tab === "rsa2048" ? 256 : 512, 12];
+    segments.push(Buffer.byteLength(message) + 16);
+    expect(envelope.length).toBe(segments.reduce((sum, bytes) => sum + bytes, 0));
+    const strip = page.locator(".byte-strip");
+    const widths = await strip.locator(".byte-seg").evaluateAll((items) => {
+      const stripWidth = items[0]!.parentElement!.clientWidth;
+      return items.map((item) => item.getBoundingClientRect().width / stripWidth);
+    });
+    expect(widths).toHaveLength(segments.length);
+    for (const [index, bytes] of segments.entries()) {
+      expect(widths[index]).toBeCloseTo(bytes / envelope.length, 2);
+    }
     if (tab === "ecies") {
-      const envelope = Buffer.from(await encoded.inputValue(), "base64url");
       expect(envelope.subarray(0, 4)).toEqual(Buffer.from("494c0201", "hex"));
-      expect(envelope.length).toBe(4 + 65 + 12 + Buffer.byteLength(message) + 16);
       const caption = "ECIES envelope byte layout: version and suite header";
       await expect(page.getByRole("group", { name: new RegExp(caption) })).toBeVisible();
       const scan = await new AxeBuilder({ page }).include(`[aria-label^="${caption}"]`)

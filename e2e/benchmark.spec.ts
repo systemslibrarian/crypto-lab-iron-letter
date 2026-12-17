@@ -41,8 +41,11 @@ test("the benchmark reports its own samples and preserves the learner's letter",
   const envelope = await openInput.inputValue();
 
   await page.locator('[data-tab="compare"]').click();
-  await page.locator("#btn-benchmark").click();
-  await expect(page.locator("#btn-benchmark")).toBeEnabled({ timeout: 60_000 });
+  const benchmark = page.locator("#btn-benchmark");
+  await benchmark.press("Enter");
+  await expect(benchmark).toBeFocused();
+  await expect(page.locator("#benchmark-source")).toContainText("completed benchmark run", { timeout: 60_000 });
+  await expect(benchmark).toBeFocused();
 
   await page.locator('[data-tab="ecies"]').click();
   await expect(alice).toHaveText(aliceKey!);

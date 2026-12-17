@@ -51,6 +51,7 @@ interface AlgoState {
   metrics: Metrics;
   sealStatus: { kind: "ok" | "error"; text: string } | null;
   ecdhDemo: EcdhDemo | null; // ECIES convergence panel
+  keygenBusy: boolean;
   recipientB64: string | null; // recipient override from an edit or deep link
   sealDraft: string;
   sealRevision: number;
@@ -82,7 +83,7 @@ function emptyAlgoState(): AlgoState {
   return {
     publicKey: null, privateKey: null, publicKeyB64: "", privateKeyB64: "",
     bob: emptyParty(), eve: emptyParty(),
-    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, recipientB64: null,
+    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, keygenBusy: false, recipientB64: null,
     sealDraft: "", sealRevision: 0, sealBusy: false, openKeyDraft: null, openCiphertextDraft: null,
   };
 }
@@ -240,6 +241,14 @@ function render() {
   `;
 
   bindEvents();
+}
+
+function renderPreservingInteraction() {
+  const focusedId = document.activeElement?.id;
+  const dialogOpen = document.querySelector("#modal-how:not(.hidden)") !== null;
+  render();
+  if (dialogOpen) document.getElementById("modal-how")?.classList.remove("hidden");
+  if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
 }
 
 function renderSelfTest(): string {
@@ -799,8 +808,8 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
       <!-- Keygen Panel -->
       <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
         <h2 class="text-lg font-semibold text-zinc-200 mb-4"><span aria-hidden="true">🔑</span> Key Generation</h2>
-        <button id="btn-keygen" class="min-h-[44px] px-4 py-2 rounded-lg bg-amber-500 border border-amber-700 text-zinc-950 font-medium text-sm hover:bg-amber-400 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
-          Generate ${algoLabel} keypairs for Alice, Bob & Eve
+        <button id="btn-keygen" ${s.keygenBusy ? 'aria-busy="true" aria-disabled="true"' : ''} class="min-h-[44px] px-4 py-2 rounded-lg bg-amber-500 border border-amber-700 text-zinc-950 font-medium text-sm hover:bg-amber-400 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
+          ${s.keygenBusy ? "Generating classroom keypairs…" : `Generate ${algoLabel} keypairs for Alice, Bob & Eve`}
         </button>
         ${
           s.publicKeyB64
@@ -973,7 +982,7 @@ function renderCompare(): string {
     <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 class="text-lg font-semibold text-zinc-200"><span aria-hidden="true">📊</span> Side-by-Side Comparison</h2>
-        <button id="btn-benchmark" ${benchmarkRunning ? "disabled" : ""}
+        <button id="btn-benchmark" ${benchmarkRunning ? 'aria-busy="true" aria-disabled="true"' : ""}
           class="min-h-[44px] px-4 py-2 rounded-lg bg-amber-500 border border-amber-700 text-zinc-950 font-medium text-sm hover:bg-amber-400 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
           ${benchmarkRunning ? `<span class="spinner" aria-hidden="true"></span> Benchmarking…` : "⏱ Run Benchmark"}
         </button>
@@ -1146,6 +1155,7 @@ function bindEvents() {
     btn.addEventListener("click", () => {
       currentTab = btn.dataset["tab"] as Tab;
       render();
+      document.getElementById(btn.id)?.focus({ preventScroll: true });
     });
   });
 
@@ -1171,7 +1181,6 @@ function bindEvents() {
       else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
       if (next >= 0) {
         e.preventDefault();
-        tabs[next]!.focus();
         tabs[next]!.click();
       }
     });
@@ -1222,19 +1231,36 @@ function bindEvents() {
 
   if (currentTab === "compare") return;
   const algo = currentTab;
+  const s = state[algo];
 
   if (state[algo].publicKeyB64) renderShareQr(algo);
 
   // Keygen
   document.getElementById("btn-keygen")?.addEventListener("click", async (e) => {
-    await withBusy(e.currentTarget as HTMLButtonElement, "Generating…", () => doKeygen(algo));
-    if (currentTab === algo) render();
+    if (s.keygenBusy) return;
+    const button = e.currentTarget as HTMLButtonElement;
+    s.keygenBusy = true;
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    button.textContent = "Generating classroom keypairs…";
+    announce("Generating classroom keypairs…");
+    let status: string;
+    try {
+      await doKeygen(algo);
+      status = "Classroom keypairs generated.";
+    } catch {
+      status = "Could not generate the classroom keypairs.";
+    } finally {
+      s.keygenBusy = false;
+    }
+    if (currentTab !== algo) return;
+    renderPreservingInteraction();
+    announce(status);
   });
 
   // An edited draft and recipient retire any previously sealed output.
   const draft = document.getElementById("seal-message") as HTMLTextAreaElement | null;
   const recipient = document.getElementById("seal-recipient-pk") as HTMLInputElement | null;
-  const s = state[algo];
   draft?.addEventListener("input", () => {
     s.sealDraft = draft.value;
     retireSealResult(s);
@@ -1262,12 +1288,8 @@ function bindEvents() {
         current?.removeAttribute("aria-disabled");
         if (document.getElementById("status-announcer")?.textContent === "Sealing letter…") announce("");
       } else if (currentTab === algo) {
-        const focusedId = document.activeElement?.id;
-        const dialogOpen = document.querySelector("#modal-how:not(.hidden)") !== null;
         const status = document.getElementById("status-announcer")?.textContent;
-        render();
-        if (dialogOpen) document.getElementById("modal-how")?.classList.remove("hidden");
-        if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
+        renderPreservingInteraction();
         announce(status === "Sealing letter…" ? "" : status ?? "");
       }
     }
@@ -1583,7 +1605,7 @@ async function runBenchmark() {
   benchmarkRunning = true;
   benchmarkFailed = false;
   benchmarkResults = null;
-  render();
+  renderPreservingInteraction();
   try {
     const eciesResult = await benchmarkAlgo("ecies");
     const rsa2048 = await benchmarkAlgo("rsa2048");
@@ -1593,7 +1615,7 @@ async function runBenchmark() {
     benchmarkFailed = true;
   } finally {
     benchmarkRunning = false;
-    render();
+    if (currentTab === "compare") renderPreservingInteraction();
     announce(benchmarkFailed ? "Benchmark did not finish." : "Benchmark complete.");
   }
 }

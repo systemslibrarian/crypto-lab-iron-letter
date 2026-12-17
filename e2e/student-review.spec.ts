@@ -205,9 +205,9 @@ test('student review: RSA workbench keeps imported key sizes in their own tabs',
   await page.locator('#seal-message').fill('Library notice 📚');
   await page.locator('#btn-seal').click();
   const layout = page.getByRole('group', { name: 'RSA hybrid envelope byte layout: wrapped AES key, IV, ciphertext and tag' });
-  await expect(layout).toContainText(/Wrapped AES key\s*256\s*B/);
-  await expect(layout).toContainText(/IV \/ nonce\s*12\s*B/);
-  await expect(layout).toContainText(/Ciphertext \+ tag\s*35\s*B/);
+  await expect(layout).toContainText(/Wrapped AES key — 256 bytes/);
+  await expect(layout).toContainText(/IV \/ nonce — 12 bytes/);
+  await expect(layout).toContainText(/Ciphertext \+ tag — 35 bytes/);
   await page.locator('#open-privkey').fill(knownAnswerVectors.rsa2048.privateKeyB64);
   await page.locator('#btn-open').click();
   await expect(page.locator('#open-result')).toContainText('Library notice 📚');

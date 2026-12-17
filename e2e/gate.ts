@@ -498,7 +498,7 @@ async function driveAlgo(
   await scan(page, `${theme} / ${tab} / opened with the right key`);
 
   await page.locator('#btn-open-wrong').click();
-  await expect(page.locator('#open-plaintext')).toContainText('Rejected.', { timeout: 60_000 });
+  await expect(page.locator('#open-plaintext')).toContainText("Eve's key could not open this envelope.", { timeout: 60_000 });
   await scan(page, `${theme} / ${tab} / Eve's key rejected`);
 }
 

@@ -215,6 +215,9 @@ test('student review: RSA workbench keeps imported key sizes in their own tabs',
 
   await page.locator('#btn-how').click();
   const dialog = page.getByRole('dialog');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /AES content key/);
+  await expect(dialog).toContainText('The sender also has the content key during sealing.');
+  await expect(dialog).toContainText('Anyone who obtains that key can open the');
   await expect(dialog).toContainText('MGF1-SHA-256');
   await expect(dialog).toContainText('empty label');
   await expect(dialog).toContainText('65537');

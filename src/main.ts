@@ -1083,7 +1083,8 @@ function renderHowItWorksModal(): string {
         <div class="space-y-6 text-sm text-zinc-300">
           <div>
             <h3 class="font-semibold text-amber-400 mb-2">The two-party model</h3>
-            <p>Asymmetric encryption is <em>directional</em>: Alice seals a letter to <span class="text-emerald-300">Bob's public key</span>, and only <span class="text-emerald-300">Bob's private key</span> can open it — not Alice's, and not Eve's. Use the seal panel to encrypt to Bob, open it with Bob's key, then try Eve’s key. The P-256 envelope fails the ${term("AES-GCM")} tag check. The RSA envelope fails during OAEP key unwrap. Both ECIES and RSA here are <strong>hybrid</strong>: the slow public-key math only protects a fast symmetric ${term("AES-GCM", "AES-GCM")} key, which does the bulk encryption.</p>
+            <p>Alice seals a letter to <span class="text-emerald-300">Bob's public key</span>. On the receiving side, <span class="text-emerald-300">Bob's private key</span> lets him derive the AES content key in the P-256 profile or unwrap it in the RSA profile. Alice's ordinary private key plays no part in sealing to Bob. The sender also has the content key during sealing. Anyone who obtains that key can open the ${term("AES-GCM")} ciphertext.</p>
+            <p class="mt-2">Use the seal panel to encrypt to Bob, open it with Bob's key, then try Eve’s key. The P-256 envelope fails the AES-GCM tag check. The RSA envelope fails during OAEP key unwrap.</p>
           </div>
 
           <div>

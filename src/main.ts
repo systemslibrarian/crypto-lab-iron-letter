@@ -75,7 +75,6 @@ let selfTestState: SelfTestState = {
   status: "running",
   message: "Checking P-256 and RSA-2048 round trips with fresh test keys…",
 };
-let globalListenersBound = false;
 type Theme = "dark" | "light";
 const qrVisible: Record<"ecies" | "rsa2048" | "rsa4096", boolean> = { ecies: false, rsa2048: false, rsa4096: false };
 
@@ -245,9 +244,9 @@ function render() {
 
 function renderPreservingInteraction() {
   const focusedId = document.activeElement?.id;
-  const dialogOpen = document.querySelector("#modal-how:not(.hidden)") !== null;
+  const dialogOpen = document.querySelector("#modal-how[open]") !== null;
   render();
-  if (dialogOpen) document.getElementById("modal-how")?.classList.remove("hidden");
+  if (dialogOpen) showHowDialog();
   if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
 }
 
@@ -1073,7 +1072,7 @@ function fmtBytes(b: number): string {
 
 function renderHowItWorksModal(): string {
   return `
-    <div id="modal-how" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <dialog id="modal-how" class="fixed inset-0 m-0 h-full w-full max-h-none max-w-none bg-black/60 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-2xl w-full max-h-[80vh] overflow-y-auto p-8">
         <div class="flex justify-between items-start mb-6">
           <h2 id="modal-title" class="text-xl font-bold text-zinc-100">How It Works</h2>
@@ -1117,7 +1116,7 @@ function renderHowItWorksModal(): string {
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   `;
 }
 
@@ -1154,17 +1153,29 @@ function bindEvents() {
     });
   });
 
-  // How it works modal
-  document.getElementById("btn-how")?.addEventListener("click", () => {
-    document.getElementById("modal-how")?.classList.remove("hidden");
-    // Move focus into the dialog so keyboard/SR users land inside it (WCAG 2.4.3).
-    (document.getElementById("btn-close-modal") as HTMLButtonElement | null)?.focus();
-  });
+  const howDialog = document.querySelector<HTMLDialogElement>("#modal-how")!;
+  document.getElementById("btn-how")?.addEventListener("click", showHowDialog);
   document.getElementById("btn-close-modal")?.addEventListener("click", closeModal);
-  document.getElementById("modal-how")?.addEventListener("click", (e) => {
-    if (e.target === e.currentTarget) closeModal();
+  howDialog.addEventListener("click", (event) => {
+    if (event.target === howDialog) closeModal();
   });
-  bindGlobalListeners();
+  howDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeModal();
+  });
+  howDialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const controls = Array.from(
+      howDialog.querySelectorAll<HTMLElement>("button, a[href], [tabindex]"),
+    ).filter((control) => control.tabIndex >= 0 && !control.matches(":disabled") && control.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    const boundary = event.shiftKey ? first : last;
+    if (document.activeElement === boundary) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  });
 
   // Tab keyboard navigation (arrow keys)
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) => {
@@ -1702,16 +1713,6 @@ function announce(message: string) {
   if (el) el.textContent = message;
 }
 
-function bindGlobalListeners() {
-  if (globalListenersBound) return;
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeModal();
-  });
-
-  globalListenersBound = true;
-}
-
 let openRevision = 0;
 
 function clearOpenResult() {
@@ -1739,12 +1740,20 @@ function showResultMessage(message: string, isError: boolean, label = "Decrypted
   resultDiv.classList.remove("hidden");
 }
 
+function showHowDialog() {
+  const dialog = document.querySelector<HTMLDialogElement>("#modal-how");
+  if (!dialog || dialog.open) return;
+  dialog.classList.remove("hidden");
+  dialog.showModal();
+  document.getElementById("btn-close-modal")?.focus();
+}
+
 function closeModal() {
-  const modal = document.getElementById("modal-how");
-  if (modal && !modal.classList.contains("hidden")) {
-    modal.classList.add("hidden");
-    document.getElementById("btn-how")?.focus();
-  }
+  const dialog = document.querySelector<HTMLDialogElement>("#modal-how[open]");
+  if (!dialog) return;
+  dialog.close();
+  dialog.classList.add("hidden");
+  document.getElementById("btn-how")?.focus();
 }
 
 // ── Deep link handling ───────────────────────────────────────────────

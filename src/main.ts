@@ -788,13 +788,13 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
       <section class="bg-zinc-900 rounded-xl p-5 border border-zinc-800">
         <p class="text-sm text-zinc-300">
           In the default exercise, <span class="font-semibold text-sky-300">Alice</span> sends a private letter to
-          <span class="font-semibold text-emerald-300">Bob</span>. She seals it with
-          <span class="text-emerald-300">Bob's <em>public</em> key</span> — which anyone may know — and only
-          <span class="text-emerald-300">Bob's <em>private</em> key</span> opens it. Alice’s own long-term private key does not match this recipient.
-          <span class="text-violet-300">Eve</span> the eavesdropper holds a different keypair, and you can watch her fail.
+          <span class="font-semibold text-emerald-300">Bob</span>. She uses
+          <span class="text-emerald-300">Bob's <em>public</em> key</span> to seal the letter.
+          In the receiver workbench, <span class="text-emerald-300">Bob's <em>private</em> key</span>
+          lets him obtain the AES content key that decrypts the letter.
+          Try the unrelated key of <span class="text-violet-300">Eve</span>, the eavesdropper, to see the open fail.
         </p>
         <p class="text-xs text-zinc-400 mt-2">
-          That directional asymmetry — encrypt with one key, decrypt only with its partner — is the whole idea.
           Generate keys below to give each party a real ${algoLabel} keypair.
         </p>
       </section>

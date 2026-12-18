@@ -189,6 +189,7 @@ test('student review: RSA workbench keeps imported key sizes in their own tabs',
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('./');
   await page.getByRole('tab', { name: 'RSA-4096' }).click();
+  await expect(page.locator('#tabpanel')).toContainText('the AES content key that decrypts the letter');
   await page.locator('#seal-recipient-pk').fill(knownAnswerVectors.rsa2048.publicKeyB64);
   await page.locator('#seal-message').fill('Library notice');
   await page.locator('#btn-seal').click();

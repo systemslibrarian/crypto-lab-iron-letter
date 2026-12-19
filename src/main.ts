@@ -987,7 +987,7 @@ function renderCompare(): string {
         Wall-clock samples vary with the browser, device and load.
       </p>
       <p id="benchmark-source" role="status" class="text-xs text-zinc-400 mb-4">
-        ${benchmarkRunning ? "Measuring with separate benchmark keys." : benchmarkFailed ? "Benchmark did not finish. Workbench measurements may use different plaintext lengths." : benchmarkResults ? "Showing this browser’s completed benchmark run." : "Workbench measurements may use different plaintext lengths."}
+        ${benchmarkRunning ? `Measuring with separate benchmark keys.${hasData ? " This table shows workbench measurements while the benchmark runs." : ""}` : benchmarkFailed ? "Benchmark did not finish. Workbench measurements may use different plaintext lengths." : benchmarkResults ? "Showing this browser’s completed benchmark run." : "Workbench measurements may use different plaintext lengths."}
       </p>
       ${
         !hasData

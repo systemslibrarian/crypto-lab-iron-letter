@@ -91,3 +91,31 @@ test("the benchmark reports its own samples and preserves the learner's letter",
   expect(result.violations).toEqual([]);
 
 });
+
+test("the running benchmark labels measurements from the workbench", async ({ page }) => {
+  await page.goto(".");
+  await expect(page.getByText("WebCrypto self-check passed")).toBeVisible();
+  await page.locator("#btn-keygen").click();
+  await expect(page.locator("#seal-recipient-pk")).not.toHaveValue("");
+  await page.locator('[data-tab="compare"]').click();
+
+  await page.evaluate(() => {
+    const original = crypto.subtle.generateKey;
+    const control = window as Window & { finishBenchmarkTest?: () => void };
+    crypto.subtle.generateKey = () => new Promise((_resolve, reject) => {
+      control.finishBenchmarkTest = () => {
+        crypto.subtle.generateKey = original;
+        reject(new DOMException("Ordinary benchmark interruption", "OperationError"));
+      };
+    });
+  });
+  await page.locator("#btn-benchmark").press("Enter");
+  const status = page.locator("#benchmark-source");
+  await expect(status).toContainText("This table shows workbench measurements while the benchmark runs.");
+  await expect(page.getByRole("region", { name: "Algorithm comparison table" })).toBeVisible();
+  await page.evaluate(() => {
+    (window as Window & { finishBenchmarkTest: () => void }).finishBenchmarkTest();
+  });
+  await expect(status).toContainText("Benchmark did not finish. Workbench measurements may use different plaintext lengths.");
+  await expect(page.locator("#btn-benchmark")).toBeFocused();
+});

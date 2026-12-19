@@ -52,6 +52,7 @@ interface AlgoState {
   sealStatus: { kind: "ok" | "error"; text: string } | null;
   ecdhDemo: EcdhDemo | null; // ECIES convergence panel
   keygenBusy: boolean;
+  keygenError: string | null;
   recipientB64: string | null; // recipient override from an edit or deep link
   sealDraft: string;
   sealRevision: number;
@@ -82,7 +83,7 @@ function emptyAlgoState(): AlgoState {
   return {
     publicKey: null, privateKey: null, publicKeyB64: "", privateKeyB64: "",
     bob: emptyParty(), eve: emptyParty(),
-    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, keygenBusy: false, recipientB64: null,
+    ciphertext: "", metrics: emptyMetrics(), sealStatus: null, ecdhDemo: null, keygenBusy: false, keygenError: null, recipientB64: null,
     sealDraft: "", sealRevision: 0, sealBusy: false, openKeyDraft: null, openCiphertextDraft: null,
   };
 }
@@ -804,6 +805,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         <button id="btn-keygen" ${s.keygenBusy ? 'aria-busy="true" aria-disabled="true"' : ''} class="min-h-[44px] px-4 py-2 rounded-lg bg-amber-500 border border-amber-700 text-zinc-950 font-medium text-sm hover:bg-amber-400 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
           ${s.keygenBusy ? "Generating classroom keypairs…" : `Generate ${algoLabel} keypairs for Alice, Bob & Eve`}
         </button>
+        ${s.keygenError ? `<p id="keygen-error" class="mt-2 text-sm text-red-300">${escapeHtml(s.keygenError)}</p>` : ""}
         ${
           s.publicKeyB64
             ? `
@@ -1246,6 +1248,8 @@ function bindEvents() {
     if (s.keygenBusy) return;
     const button = e.currentTarget as HTMLButtonElement;
     s.keygenBusy = true;
+    s.keygenError = null;
+    document.getElementById("keygen-error")?.remove();
     button.setAttribute("aria-busy", "true");
     button.setAttribute("aria-disabled", "true");
     button.textContent = "Generating classroom keypairs…";
@@ -1255,7 +1259,11 @@ function bindEvents() {
       await doKeygen(algo);
       status = "Classroom keypairs generated.";
     } catch {
-      status = "Could not generate the classroom keypairs.";
+      const previous = s.publicKeyB64
+        ? (algo === "ecies" ? "The previous keys and ECDH sample are still active. " : "The previous keys are still active. ")
+        : "";
+      status = `Could not generate the classroom keypairs. ${previous}Try again.`;
+      s.keygenError = status;
     } finally {
       s.keygenBusy = false;
     }
@@ -1391,6 +1399,8 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
       ecies.exportKeys(bobKp),
       ecies.exportKeys(eveKp),
     ]);
+    // Prepare the matching ECDH sample before replacing any displayed keys.
+    const ecdhDemo = await ecies.deriveEcdhDemo(bobKp);
     s.publicKey = aliceKp.publicKey;
     s.privateKey = aliceKp.privateKey;
     s.publicKeyB64 = aliceEx.publicKeyB64;
@@ -1400,9 +1410,7 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
     s.metrics.keygenTimeMs = timeMs;
     s.metrics.publicKeySizeBytes = aliceEx.publicKeyRaw.byteLength;
     s.metrics.privateKeySizeBytes = aliceEx.privateKeyPkcs8.byteLength;
-    // Compute the REAL ECDH convergence between an ephemeral key and Bob's key,
-    // so the visualization shows Alice's and Bob's sides landing on identical bytes.
-    s.ecdhDemo = await ecies.deriveEcdhDemo(bobKp);
+    s.ecdhDemo = ecdhDemo;
   } else {
     const bits = algo === "rsa2048" ? 2048 : 4096;
     const { result: aliceKp, timeMs } = await measure(() => rsa.generateKeypair(bits as rsa.RsaKeySize));

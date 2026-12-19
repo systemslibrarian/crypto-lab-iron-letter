@@ -1530,7 +1530,18 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
     if (!stillCurrent()) return;
     s.metrics.decryptTimeMs = timeMs;
 
-    const decoded = new TextDecoder("utf-8", { ignoreBOM: true }).decode(plaintext);
+    let decoded: string;
+    try {
+      decoded = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(plaintext);
+    } catch {
+      const size = `${plaintext.length} plaintext ${plaintext.length === 1 ? "byte" : "bytes"}`;
+      showResultMessage(`The tag verified for ${size}. These bytes cannot be displayed as UTF-8 text.`, false, "Authenticated non-text data");
+      return;
+    }
+    if (plaintext.length === 0) {
+      showResultMessage("This authenticated message contains 0 plaintext bytes.", false, "Authenticated empty message");
+      return;
+    }
     showResultMessage(decoded, false, `Decrypted Message — ${timeMs.toFixed(1)}ms`);
   } catch (e) {
     const messageText = e instanceof Error ? e.message : "Decryption failed.";

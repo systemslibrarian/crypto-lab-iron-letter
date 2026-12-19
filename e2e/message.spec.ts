@@ -1,3 +1,4 @@
+import { constants, createCipheriv, createPublicKey, publicEncrypt, randomBytes } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
@@ -57,3 +58,35 @@ for (const tab of ["ecies", "rsa2048", "rsa4096"]) {
     await expect(scope).toBeHidden();
   });
 }
+
+test("ordinary imported envelopes distinguish authenticated bytes from UTF-8 text", async ({ page }) => {
+  await page.goto(".");
+  await expect(page.getByText("WebCrypto self-check passed")).toBeVisible();
+  await page.locator('[data-tab="rsa2048"]').click();
+  await page.locator("#btn-keygen").press("Enter");
+  const recipient = page.locator("#seal-recipient-pk");
+  await expect(recipient).not.toHaveValue("", { timeout: 30_000 });
+  const key = createPublicKey({ key: Buffer.from(await recipient.inputValue(), "base64url"), format: "der", type: "spki" });
+  const input = page.locator("#open-ciphertext");
+  const result = page.locator("#open-result");
+  for (const [bytes, expected] of [
+    [Buffer.alloc(0), "This authenticated message contains 0 plaintext bytes."],
+    [Buffer.from([0x41, 0xff, 0x42]), "The tag verified for 3 plaintext bytes. These bytes cannot be displayed as UTF-8 text."],
+    [Buffer.from("A� B"), "A� B"],
+  ] as const) {
+    const contentKey = randomBytes(32);
+    const iv = randomBytes(12);
+    const wrapped = publicEncrypt({ key, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" }, contentKey);
+    const cipher = createCipheriv("aes-256-gcm", contentKey, iv);
+    const envelope = Buffer.concat([wrapped, iv, cipher.update(bytes), cipher.final(), cipher.getAuthTag()]);
+    expect(envelope.length).toBe(256 + 12 + bytes.length + 16);
+    await input.fill(envelope.toString("base64url"));
+    await expect(result).toBeHidden();
+    await page.locator("#btn-open").press("Enter");
+    await expect(page.locator("#open-plaintext")).toHaveText(expected);
+    await expect(page.locator("#open-authentication-scope")).toBeVisible();
+  }
+  const scan = await new AxeBuilder({ page }).include("#open-result")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations).toEqual([]);
+});

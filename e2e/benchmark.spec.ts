@@ -24,6 +24,48 @@ test("the comparison identifies the exported key formats and missing measurement
   await expect(page.getByRole("img", { name: "RSA-4096: size not measured" })).toHaveText(/—/);
 });
 
+test("workbench Seal and Open measurements identify different envelopes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto(".");
+  await page.locator("#btn-keygen").click();
+  const recipient = page.locator("#seal-recipient-pk");
+  await expect(recipient).not.toHaveValue("");
+  const draft = page.locator("#seal-message");
+  const envelopeInput = page.locator("#open-ciphertext");
+  const seal = page.locator("#btn-seal");
+  await draft.fill("A");
+  await seal.press("Enter");
+  await expect(envelopeInput).not.toHaveValue("");
+  const shortEnvelope = await envelopeInput.inputValue();
+
+  const second = "Longer 🍎\nsecond line";
+  await draft.fill(second);
+  await seal.press("Enter");
+  await expect(envelopeInput).not.toHaveValue("");
+  const longEnvelope = await envelopeInput.inputValue();
+  expect(Buffer.from(longEnvelope, "base64url").byteLength).toBe(97 + Buffer.byteLength(second));
+  await envelopeInput.fill(shortEnvelope);
+  await page.locator("#btn-open").press("Enter");
+  await expect(page.locator("#open-plaintext")).toHaveText("A");
+
+  const compare = page.locator('[data-tab="compare"]');
+  const value = (row: string) => page.getByRole("row").filter({ hasText: row }).getByRole("cell").nth(1);
+  await compare.press("Enter");
+  await expect(value("Sealed envelope size")).toHaveText("120 B");
+  await expect(value("Opened envelope size")).toHaveText("98 B");
+  await expect(value("Open time")).toHaveText(/ms/);
+  const scan = await new AxeBuilder({ page }).include("#tabpanel")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await page.locator('[data-tab="ecies"]').press("Enter");
+  await envelopeInput.fill(longEnvelope);
+  await compare.press("Enter");
+  await expect(value("Sealed envelope size")).toHaveText("120 B");
+  await expect(value("Opened envelope size")).toHaveText("—");
+  await expect(value("Open time")).toHaveText("—");
+});
+
 test("the benchmark reports its own samples and preserves the learner's letter", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 850 });

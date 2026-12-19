@@ -9,7 +9,7 @@ describe("metrics", () => {
       privateKeySizeBytes: 0,
       ciphertextSizeBytes: 0,
       encryptTimeMs: 0,
-      decryptTimeMs: 0,
+      open: null,
     });
   });
 

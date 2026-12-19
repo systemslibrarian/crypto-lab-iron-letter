@@ -6,7 +6,7 @@ export interface Metrics {
   privateKeySizeBytes: number;
   ciphertextSizeBytes: number;
   encryptTimeMs: number;
-  decryptTimeMs: number;
+  open: { timeMs: number; envelopeBytes: number } | null;
 }
 
 export function emptyMetrics(): Metrics {
@@ -16,7 +16,7 @@ export function emptyMetrics(): Metrics {
     privateKeySizeBytes: 0,
     ciphertextSizeBytes: 0,
     encryptTimeMs: 0,
-    decryptTimeMs: 0,
+    open: null,
   };
 }
 

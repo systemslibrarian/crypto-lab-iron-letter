@@ -971,7 +971,9 @@ function renderCompare(): string {
   const labels = { ecies: "ECIES P-256", rsa2048: "RSA-2048", rsa4096: "RSA-4096" };
 
   const metrics = (a: Algorithm) => benchmarkResults?.[a] ?? state[a].metrics;
-  const hasData = benchmarkResults !== null || algos.some((a) => state[a].publicKeyB64);
+  const hasData = benchmarkResults !== null || algos.some((a) =>
+    state[a].publicKeyB64 || state[a].metrics.ciphertextSizeBytes || state[a].metrics.open,
+  );
 
   return `
     <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
@@ -1007,8 +1009,9 @@ function renderCompare(): string {
               ${compareRow("Public key size", algos.map((a) => fmtBytes(metrics(a).publicKeySizeBytes)))}
               ${compareRow("Private key size", algos.map((a) => fmtBytes(metrics(a).privateKeySizeBytes)))}
               ${compareRow(benchmarkResults ? "Seal time (median, min–max)" : "Encrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].seal) : fmtMs(state[a].metrics.encryptTimeMs)))}
-              ${compareRow("Binary envelope size", algos.map((a) => fmtBytes(metrics(a).ciphertextSizeBytes)))}
-              ${compareRow(benchmarkResults ? "Open time (median, min–max)" : "Decrypt time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].open) : fmtMs(state[a].metrics.decryptTimeMs)))}
+              ${compareRow(benchmarkResults ? "Binary envelope size" : "Sealed envelope size", algos.map((a) => fmtBytes(metrics(a).ciphertextSizeBytes)))}
+              ${compareRow(benchmarkResults ? "Open time (median, min–max)" : "Open time", algos.map((a) => benchmarkResults ? fmtBatch(benchmarkResults[a].open) : fmtMs(state[a].metrics.open?.timeMs ?? 0)))}
+              ${benchmarkResults ? "" : compareRow("Opened envelope size", algos.map((a) => fmtBytes(state[a].metrics.open?.envelopeBytes ?? 0)))}
             </tbody>
           </table>
         </div>
@@ -1313,18 +1316,18 @@ function bindEvents() {
   const openCiphertext = document.querySelector<HTMLTextAreaElement>("#open-ciphertext")!;
   openKey.addEventListener("input", () => {
     s.openKeyDraft = openKey.value;
-    clearOpenResult();
+    clearOpenResult(s);
   });
   openCiphertext.addEventListener("input", () => {
     s.openCiphertextDraft = openCiphertext.value;
-    clearOpenResult();
+    clearOpenResult(s);
   });
   document.getElementById("btn-open-reset")?.addEventListener("click", () => {
     s.openKeyDraft = null;
     s.openCiphertextDraft = null;
     openKey.value = s.bob.privateKeyB64;
     openCiphertext.value = s.ciphertext;
-    clearOpenResult();
+    clearOpenResult(s);
     announce("Open fields reset to Bob’s key and the current seal.");
   });
 
@@ -1382,6 +1385,7 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
     if (s.recipientB64 === null && s.bob.publicKeyB64 !== bob.publicKeyB64) {
       retireSealResult(s, currentTab === algo);
     }
+    if (s.openKeyDraft === null && s.bob.privateKeyB64 !== bob.privateKeyB64) s.metrics.open = null;
     s.bob = bob;
   };
   if (algo === "ecies") {
@@ -1442,7 +1446,7 @@ function retireSealResult(s: AlgoState, visible = true) {
   s.ciphertext = "";
   s.metrics.ciphertextSizeBytes = 0;
   s.metrics.encryptTimeMs = 0;
-  s.metrics.decryptTimeMs = 0;
+  s.metrics.open = null;
   if (!visible) return;
   const openInput = document.getElementById("open-ciphertext") as HTMLTextAreaElement | null;
   if (openInput && s.openCiphertextDraft === null) openInput.value = "";
@@ -1450,7 +1454,7 @@ function retireSealResult(s: AlgoState, visible = true) {
   document.getElementById("seal-error")?.remove();
   const copyStatus = document.getElementById("ciphertext-copy-status");
   if (copyStatus) copyStatus.textContent = "";
-  clearOpenResult();
+  clearOpenResult(s);
 }
 
 function checkRsaTabKey(key: CryptoKey, expectedSize: rsa.RsaKeySize, description: string) {
@@ -1510,10 +1514,9 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   const privKeyB64 = keyInput.value.trim();
   const ctText = ciphertextInput.value.trim();
 
-  clearOpenResult();
+  clearOpenResult(s);
   const revision = openRevision;
   const stillCurrent = () => revision === openRevision && keyInput.isConnected;
-  s.metrics.decryptTimeMs = 0;
   if (!privKeyB64 || !ctText) {
     showResultMessage("Enter a private key and a sealed envelope to open.", true, "Open rejected");
     return;
@@ -1522,21 +1525,24 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   try {
     let plaintext: Uint8Array;
     let timeMs: number;
+    let envelopeBytes: number;
 
     if (algo === "ecies") {
       const privKey = await ecies.importPrivateKey(privKeyB64);
       const envelope = ecies.deserializeEnvelope(ctText);
+      envelopeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
       ({ result: plaintext, timeMs } = await measure(() => ecies.open(privKey, envelope)));
     } else {
       const privKey = await rsa.importPrivateKey(privKeyB64);
       const keySize = algo === "rsa2048" ? 2048 : 4096;
       checkRsaTabKey(privKey, keySize, "private key");
       const envelope = rsa.deserializeEnvelope(ctText, keySize);
+      envelopeBytes = envelope.wrappedKey.length + envelope.iv.length + envelope.ciphertext.length;
       ({ result: plaintext, timeMs } = await measure(() => rsa.open(privKey, envelope)));
     }
 
     if (!stillCurrent()) return;
-    s.metrics.decryptTimeMs = timeMs;
+    s.metrics.open = { timeMs, envelopeBytes };
 
     let decoded: string;
     try {
@@ -1562,7 +1568,7 @@ async function doOpenWrong(algo: "ecies" | "rsa2048" | "rsa4096") {
   const input = document.getElementById("open-ciphertext") as HTMLTextAreaElement;
   const ciphertext = input.value.trim();
 
-  clearOpenResult();
+  clearOpenResult(state[algo]);
   const revision = openRevision;
   const stillCurrent = () => revision === openRevision && input.isConnected;
   if (!privateKey || !ciphertext) {
@@ -1734,7 +1740,8 @@ function announce(message: string) {
 
 let openRevision = 0;
 
-function clearOpenResult() {
+function clearOpenResult(s: AlgoState) {
+  s.metrics.open = null;
   openRevision++;
   document.getElementById("open-result")?.classList.add("hidden");
   const plaintext = document.getElementById("open-plaintext");

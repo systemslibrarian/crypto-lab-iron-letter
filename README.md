@@ -55,7 +55,7 @@ In the 5G identity tab, enter synthetic subscriber digits and choose Profile A o
 
 Fresh ephemeral keys randomize new Profile A encryptions. Replay protection, legacy-network fallback and whether responses reveal information about a chosen subscriber identifier depend on the wider protocol. [Khan, Dowling and Martin (2018), §3.2](https://doi.org/10.1109/TrustCom/BigDataSE.2018.00149) discusses these limits of identity concealment.
 
-The Compare benchmark samples one recipient key generation per algorithm. It seals the same 70 UTF-8 bytes 25 times and opens the last resulting envelope 25 times. The table shows medians and observed minima and maxima. The benchmark uses separate keys and envelopes. When the table shows workbench results, the messages can differ in size. Binary envelope sizes include framing where present, the ephemeral public key or wrapped AES key, IV, ciphertext and tag. The copyable base64url representation has a different length. Browser, device and load affect the timings.
+The Compare benchmark samples one recipient key generation per algorithm. It seals the same 70 UTF-8 bytes 25 times and opens the last resulting envelope 25 times. The table shows medians and observed minima and maxima. The benchmark uses separate keys and envelopes. When the table shows workbench results, the Seal and Open rows each give the size of the envelope used for that operation. Changing an Open field clears its previous measurement. Binary envelope sizes include framing where present, the ephemeral public key or wrapped AES key, IV, ciphertext and tag. The copyable base64url representation has a different length. Browser, device and load affect the timings.
 
 ## What Can Go Wrong
 

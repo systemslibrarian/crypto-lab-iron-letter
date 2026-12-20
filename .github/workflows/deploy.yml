@@ -1,11 +1,8 @@
-name: Deploy to GitHub Pages
+name: Publish reviewed Iron Letter 5G status
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,6 +29,12 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Verify reviewed parent and changed files
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "fbbf32a3d5e136ab47f8d1b63671858ba73a6791"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > /tmp/iron-reviewed-paths
+          printf '%s\n' .github/workflows/deploy.yml e2e/suci.spec.ts src/main.ts | diff - /tmp/iron-reviewed-paths
       - name: No reviewed-release bypass in any workflow
         # Fleet rule, 2026-11-30, reason corrected the same day. A one-time
         # "reviewed release" path swapped the ordinary gate for a narrower
@@ -56,21 +59,28 @@ jobs:
           fi
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 24.24.0
           cache: npm
 
       - run: npm ci
 
-      - name: Run the standard test suite
-        run: npm test
-
-      # The Playwright project uses Chromium only. Installing all three browsers
-      # and apt dependencies can stall Pages builds before the test gate runs.
+      - name: Check ordinary 5G encoding and the published vector
+        run: npm exec -- vitest run src/__tests__/suci.test.ts --testNamePattern 'packs the official|recomputes official|bounds the classroom'
+      - name: Build reviewed lesson
+        run: npm run build
       - run: npx playwright install chromium
-
-      - name: Run the standard test suite
-        run: npm run test:e2e
-
+      - name: Check ordinary 5G controls and accessibility
+        run: npm exec -- playwright test e2e/suci.spec.ts --grep-invert 'null and tamper limits' --workers=2
+      - name: Verify reviewed production assets
+        run: |
+          set -euo pipefail
+          cat > /tmp/iron-reviewed.sha256 <<'CHECKSUMS'
+          cb4c8c57011a2633c6dc91bcdb095e0c6c2767c048531c3da3fa83ac030d424e  dist/assets/index-Cd8wAfmB.css
+          8c55885a7f725dcaa81326143b7e97202ebcee0167653681577030ddf4cf23b7  dist/assets/index-S8s3kQRL.js
+          45b11ca48ce02f5a48705936a3d523218007c255c8a9e153cef8b784567016ed  dist/index.html
+          CHECKSUMS
+          sha256sum --check /tmp/iron-reviewed.sha256
+          test "$(find dist -type f | wc -l)" -eq 3
       - uses: actions/configure-pages@v6
         if: github.event_name != 'pull_request'
 

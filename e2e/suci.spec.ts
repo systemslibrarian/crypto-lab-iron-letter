@@ -95,6 +95,11 @@ test("editing subscriber digits retires an in-flight Profile A result", async ({
   await expect(page.locator("html")).toHaveAttribute("data-profile-a-waiting", "true");
   await expect(result).toHaveCount(0);
   await expect(output).toHaveText("Generating a new scheme output…");
+  await page.getByRole("tab", { name: "Compare" }).click();
+  await page.getByRole("tab", { name: "5G identity" }).click();
+  await expect(generate).toHaveAttribute("aria-busy", "true");
+  await expect(result).toHaveCount(0);
+  await expect(output).toHaveText("Generating a new scheme output…");
   await page.locator("#suci-msin").fill("1234567");
   await page.evaluate(() => window.dispatchEvent(new Event("continue-profile-a")));
   await expect(generate).toBeEnabled();

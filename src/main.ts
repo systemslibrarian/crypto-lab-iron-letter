@@ -149,6 +149,7 @@ const suci: {
   home: null, result: null, error: "",
 };
 let suciRunId = 0;
+let pendingSuciRunId: number | null = null;
 let suciBusy = false;
 
 // ── UI Rendering ─────────────────────────────────────────────────────
@@ -342,6 +343,9 @@ function renderSuci(): string {
 function renderSuciTransmission(): string {
   const protectedMode = suci.scenario === "profile-a";
   const result = suci.result;
+  const placeholder = pendingSuciRunId === suciRunId
+    ? "Generating a new scheme output…"
+    : "Generate to see the actual bytes.";
   return `
         <h3 class="text-lg font-semibold text-zinc-100">What travels and what the home network sees</h3>
         <dl class="suci-fields mt-3">
@@ -350,7 +354,7 @@ function renderSuciTransmission(): string {
           <dt>Routing indicator</dt><dd>0000 — clear, illustrative value</dd>
           <dt>Protection scheme</dt><dd>${protectedMode ? "1 (Profile A)" : "0 (null)"} — clear</dd>
           <dt>Home network key identifier</dt><dd>${protectedMode ? "illustrative 01" : "default for null scheme"} — clear</dd>
-          <dt>Scheme output</dt><dd id="suci-fields-output" class="suci-bytes">${result ? escapeHtml(result.schemeOutput) : suci.error ? "No scheme output generated." : "Generate to see the actual bytes."}</dd>
+          <dt>Scheme output</dt><dd id="suci-fields-output" class="suci-bytes">${result ? escapeHtml(result.schemeOutput) : suci.error ? "No scheme output generated." : placeholder}</dd>
         </dl>
         ${suci.error ? `<p id="suci-error" class="mt-3 text-red-300">${escapeHtml(suci.error)}</p>` : ""}
         ${result ? `<div id="suci-last-run">
@@ -381,6 +385,7 @@ function clearSuciResult(placeholder: string): void {
 
 async function runSuci(): Promise<void> {
   const runId = ++suciRunId;
+  pendingSuciRunId = runId;
   const { msin, scenario, tamper } = suci;
   clearSuciResult("Generating a new scheme output…");
   try {
@@ -418,6 +423,8 @@ async function runSuci(): Promise<void> {
   } catch (error) {
     if (runId !== suciRunId) return;
     suci.error = error instanceof Error ? error.message : "Could not run the SUCI demonstration.";
+  } finally {
+    pendingSuciRunId = null;
   }
   const transmission = document.getElementById("suci-transmission");
   if (transmission) transmission.innerHTML = renderSuciTransmission();

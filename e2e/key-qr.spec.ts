@@ -43,6 +43,19 @@ for (const algorithm of ["ecies", "rsa2048", "rsa4096"] as const) {
     expect(decoded?.data).toBe(await page.evaluate(() => navigator.clipboard.readText()));
     const shareUrl = new URL(decoded!.data);
     expect([...shareUrl.searchParams]).toEqual([["pk", (await key.innerText()).trim()], ["algo", algorithm]]);
+    await expect(toggle).toHaveAccessibleDescription(/Alice’s public key and the selected algorithm/);
+
+    const sharedPage = await page.context().newPage();
+    await sharedPage.goto(shareUrl.href);
+    const recipient = sharedPage.locator("#seal-recipient-pk");
+    await expect(recipient).toHaveValue(shareUrl.searchParams.get("pk")!);
+    await expect(recipient).toHaveAccessibleDescription(/share link can fill in a different key.*confirm who owns/i);
+    await sharedPage.locator("#btn-keygen").click();
+    const localBob = sharedPage.getByRole("region", { name: "Bob's public key value" });
+    await expect(localBob).toBeVisible({ timeout: 25_000 });
+    expect((await localBob.innerText()).trim()).not.toBe(shareUrl.searchParams.get("pk"));
+    await expect(recipient).toHaveValue(shareUrl.searchParams.get("pk")!);
+    await sharedPage.close();
     const scan = await new AxeBuilder({ page }).include("#qr-container").include("#btn-qr")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(scan.violations).toEqual([]);

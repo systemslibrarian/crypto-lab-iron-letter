@@ -834,11 +834,12 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
               </details>
             </div>
             <!-- Share URL -->
+            <p id="share-key-scope" class="text-xs text-zinc-300">The share URL and QR code carry Alice’s public key and the selected algorithm. Confirm the key owner separately before using a shared key.</p>
             <div class="flex gap-2 items-center">
-              <button id="btn-copy-url" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
+              <button id="btn-copy-url" aria-describedby="share-key-scope" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                 <span aria-hidden="true">📋</span> Copy share URL
               </button>
-              <button id="btn-qr" aria-controls="qr-container" aria-expanded="false" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
+              <button id="btn-qr" aria-controls="qr-container" aria-expanded="false" aria-describedby="share-key-scope" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                 <span aria-hidden="true">📱</span> QR Code
               </button>
             </div>
@@ -853,11 +854,11 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
       <!-- Seal Panel -->
       <section class="bg-zinc-900 rounded-xl p-6 border border-zinc-800">
         <h2 class="text-lg font-semibold text-zinc-200 mb-1"><span aria-hidden="true">📨</span> Seal (Encrypt) — Alice</h2>
-        <p class="text-xs text-zinc-400 mb-4">The recipient field starts with <span class="text-emerald-300 font-semibold">Bob’s public key</span>. Sealing uses the key currently entered. To open the result, use its matching private key.</p>
+        <p id="seal-recipient-scope" class="text-xs text-zinc-400 mb-4">The workbench uses Bob’s classroom public key by default. A share link can fill in a different key. Confirm who owns the key shown using a trusted source before sealing. To open the result, use the matching private key.</p>
         <div class="space-y-3">
           <div>
             <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key (${publicKeyFormat()}, ${term("base64url")})</label>
-            <input id="seal-recipient-pk" type="text" value="${escapeHtml(recipientPublicKey)}"
+            <input id="seal-recipient-pk" type="text" aria-describedby="seal-recipient-scope" value="${escapeHtml(recipientPublicKey)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste recipient's public key..."
             />

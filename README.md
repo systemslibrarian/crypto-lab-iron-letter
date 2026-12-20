@@ -39,7 +39,7 @@ The test suite checks fixed decryption fixtures for this lab’s ECIES-style P-2
 
 - Use it to teach or compare asymmetric envelope-encryption designs, because it shows ECIES P-256 and RSA-OAEP metrics side by side under the same runtime conditions.
 - Use it for client-side experimentation with WebCrypto key generation and ciphertext formats, because all cryptographic operations happen locally in the browser.
-- Use it to demonstrate shareable public-key workflows, because the app can encode public keys into URLs and QR codes without exposing private keys.
+- Use it to demonstrate shareable public-key workflows. The URL and QR code carry Alice’s public key and the selected algorithm. Opening the link fills the recipient field with that public key in place of the local Bob default. Confirm the owner through a trusted source before sealing.
 - Use the 5G identity tab to examine which subscription fields are concealed by SUCI Profile A, what remains visible, and why the null-scheme cases do not promise confidentiality.
 - Do not use it as-is for production key management or compliance-sensitive systems, because it is a demo app and does not provide hardened operational controls.
 

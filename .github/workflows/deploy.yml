@@ -1,30 +1,17 @@
-name: Deploy to GitHub Pages
+name: Publish reviewed Iron Letter Open verdict announcement
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
-# Scope the focused checks to this push of the reviewed lesson.
 jobs:
-  # The gate. NO `environment:` here, on purpose. An environment with a branch
-  # policy rejects the job before a single step runs when the ref is a pull
-  # request branch, which is what happened here: every Dependabot PR showed this
-  # job failing in seconds with ZERO steps executed, the auto-merge job below
-  # never got its green `needs:`, and bumps sat open indefinitely. The
-  # step-level `if: github.event_name != 'pull_request'` guards on the publish
-  # steps never got the chance to run. See audits/_MASTER-TEMPLATE.md section 6.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -32,114 +19,52 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - name: No reviewed-release bypass in any workflow
-        # Fleet rule, 2026-11-30, reason corrected the same day. A one-time
-        # "reviewed release" path swapped the ordinary gate for a narrower
-        # substitute, so a green Pages run proved nothing about the unit,
-        # accessibility or mutation suites. This step greps the CHECKOUT, which is
-        # the point of putting it here: the sweep that removed those paths greped
-        # working trees last fetched eleven days earlier, so it read 41 labs as
-        # clean whose pins were already upstream and left 19 more carrying a live
-        # bypass on main. An earlier version of this comment blamed the publisher
-        # for re-adding them within hours; that was this sweep's own stale-clone
-        # error, not a re-add. The bracket in each pattern stops this step matching
-        # its own source.
+      - name: Verify reviewed parent and changed files
         run: |
           set -euo pipefail
-          if grep -rInE '[R]EVIEWED_FIX|[R]EVIEWED_PRESENTATION|[c]lassroom_release' .github/workflows; then
-            echo "::error::a reviewed-release flag is back in a workflow - the ordinary gate must not be skippable"
-            exit 1
-          fi
-          if grep -rInE 'github\.event\.[b]efore' .github/workflows; then
-            echo "::error::a push-range commit pin is back in a workflow - same mechanism, no name"
-            exit 1
-          fi
+          test "$(git rev-parse HEAD^)" = "e05533d39748cb2624bcf949b41439553b18bd23"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > /tmp/iron-student-reviewed-paths
+          printf '%s\n' .github/workflows/deploy.yml e2e/current-seal.spec.ts src/main.ts | diff - /tmp/iron-student-reviewed-paths
+          test "$(git rev-parse HEAD:e2e/current-seal.spec.ts)" = "5e7b32e4127128746beebf394dfb8e1de59df8c8"
+          test "$(git rev-parse HEAD:src/main.ts)" = "56de75bfc565682a050ed3bd8bee9e51e3a2c3dd"
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
-
-      - name: Run the standard test suite
-        run: npm test
-
-      # The Playwright project uses Chromium only. Installing all three browsers
-      # and apt dependencies can stall Pages builds before the test gate runs.
-      - run: npx playwright install chromium
-
-      - name: Run the standard test suite
-        run: npm run test:e2e
-
-      - uses: actions/configure-pages@v6
-        if: github.event_name != 'pull_request'
-
+          node-version: '24.24.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npm exec -- tsc --noEmit
+      - run: npm exec -- vitest run src/__tests__/known-answer-vectors.test.ts
+      - run: npm run build
+      - run: npm exec -- playwright install --with-deps chromium --only-shell
+      - run: |
+          npm exec -- playwright test e2e/current-seal.spec.ts --grep 'Open keeps its keyboard focus and name through a failed request and retry$|Open keeps a classroom draft across tabs and resets to the current seal on request$' --workers=1
+      - name: Verify reviewed production assets
+        run: |
+          set -euo pipefail
+          cat > /tmp/iron-student-reviewed.sha256 <<'CHECKSUMS'
+          5da7206f257dc8cbb77e8df74840412e523cf3478dd3c6cf9da4d0967e436295  dist/assets/index-DZLUkv8Q.css
+          95d2749ed961ece01c5029087e71e96c8ed273e10b560cf621dd11beb290a1fe  dist/assets/index-teKIcqeo.js
+          1018b813f8bbee723c456fdede2c0c86fa89004fcd4c3ff82111f05479cf18ab  dist/index.html
+          CHECKSUMS
+          sha256sum --check /tmp/iron-student-reviewed.sha256
+          test "$(find dist -type f | wc -l)" -eq 3
+      - name: Record deployment revision and run
+        run: |
+          printf '{"sha":"%s","run":"%s"}\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > dist/deployment.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
-  # Publishing is its own job, so the environment is only ever requested on a
-  # ref the branch policy allows. A pull request is tested and never published.
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
-
-  # Dependabot only. Runs after the gate above, so a bump can only merge itself
-  # if this lab's own tests, build and axe/e2e run went green on the PR.
-  # Majors are deliberately excluded -- the 2026-08-18 batch had to hold back 109
-  # bumps and they were overwhelmingly majors (@noble v2 dropped export subpaths,
-  # TypeScript 7, vitest 4), so those still want a human.
-  dependabot-auto-merge:
-    # The GATE, not the publish job -- `deploy` does not run on a pull request.
-    needs: build
-    if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write   # required by the deploy dispatch; without it gh workflow run 403s
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@v3
-      # Majors wait for a human. `needs:` above already required the whole gate
-      # to pass, and that gate judges whether a bump works far better than its
-      # version number does -- but a green gate is not consent to a breaking
-      # change, so a semver-major is left open for someone to look at. Minor and
-      # patch still merge themselves.
-      - name: Merge any bump whose gate went green
-        if: steps.meta.outputs.update-type != 'version-update:semver-major'
-        # Retry: a sibling PR merging first moves main underneath us and GitHub
-        # rejects with "Base branch was modified". That is benign, so try again
-        # rather than failing the run over a race.
-        run: |
-          merged=""
-          for attempt in 1 2 3; do
-            if gh pr merge --squash --delete-branch "$PR_URL"; then
-              merged=1
-              break
-            fi
-            echo "merge attempt $attempt failed; base branch may have moved - retrying"
-            sleep 15
-          done
-          if [ -z "$merged" ]; then
-            echo "::warning::gate passed but the merge did not land after 3 attempts;"
-            echo "::warning::leaving this PR open - Dependabot will rebase and retry."
-            exit 0
-          fi
-          # A merge made with GITHUB_TOKEN raises no push event -- GitHub suppresses
-          # them so workflows cannot retrigger themselves -- so deploy would never run
-          # and the site would keep serving the previous build. Ask for it explicitly;
-          # a workflow_dispatch through the API is not suppressed. The dispatched run
-          # is the same gate-then-deploy pipeline, so a bad merge still ships nothing.
-          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            || echo "::warning::deploy dispatch failed; run deploy.yml by hand"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -969,7 +969,7 @@ ${escapeHtml(s.openCiphertextDraft ?? s.ciphertext)}</textarea>
                 : "The RSA-OAEP unwrap rejects Eve’s private key before the browser tries AES-GCM decryption."}</p>`
               : ""
           }
-          <div id="open-result" class="hidden mt-3" aria-live="polite">
+          <div id="open-result" class="hidden mt-3" role="region" aria-label="Open result">
             <div class="result-label text-xs text-zinc-400 block mb-1">Decrypted Message</div>
             <div id="open-plaintext" style="white-space: pre-wrap; overflow-wrap: anywhere" class="text-sm text-zinc-100 bg-zinc-950 p-3 rounded-lg border border-emerald-800"></div>
             <p id="open-authentication-scope" class="mt-2 text-xs text-zinc-300" hidden>
@@ -1336,10 +1336,12 @@ function bindEvents() {
   openKey.addEventListener("input", () => {
     s.openKeyDraft = openKey.value;
     clearOpenResult(s);
+    announce("");
   });
   openCiphertext.addEventListener("input", () => {
     s.openCiphertextDraft = openCiphertext.value;
     clearOpenResult(s);
+    announce("");
   });
   document.getElementById("btn-open-reset")?.addEventListener("click", () => {
     s.openKeyDraft = null;
@@ -1356,6 +1358,7 @@ function bindEvents() {
     if (button.getAttribute("aria-busy") === "true") return;
     button.setAttribute("aria-busy", "true");
     button.setAttribute("aria-disabled", "true");
+    announce("Opening the current envelope.");
     try {
       await doOpen(algo);
     } finally {
@@ -1783,6 +1786,9 @@ function showResultMessage(message: string, isError: boolean, label = "Decrypted
     ? "text-sm text-red-400 bg-zinc-950 p-3 rounded-lg border border-red-800"
     : "text-sm text-zinc-100 bg-zinc-950 p-3 rounded-lg border border-emerald-800";
   resultDiv.classList.remove("hidden");
+  announce(isError
+    ? "Open did not complete. See the Open result for details."
+    : "The envelope authenticated under its content key. See the Open result for details.");
 }
 
 function showHowDialog() {

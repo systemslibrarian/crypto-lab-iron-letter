@@ -265,10 +265,18 @@ test('Open keeps its keyboard focus and name through a failed request and retry'
 
   await page.evaluate(() => document.dispatchEvent(new Event('finish-open')));
   await expect(page.locator('#open-result')).toContainText('Open rejected');
+  await expect(page.locator('#status-announcer')).toHaveText('Open did not complete. See the Open result for details.');
   await expect(open).toBeFocused();
   await expect(open).toBeEnabled();
   await page.keyboard.press('Enter');
   await expect(page.locator('#open-plaintext')).toHaveText('Classroom café');
+  await expect(page.locator('#status-announcer')).toHaveText('The envelope authenticated under its content key. See the Open result for details.');
+  await expect(page.getByRole('region', { name: 'Open result' })).toContainText('Classroom café');
+  await expect(page.locator('#open-result')).not.toHaveAttribute('aria-live');
+  await page.locator('#open-ciphertext').fill('Revised draft');
+  await expect(page.locator('#open-result')).toBeHidden();
+  await expect(page.locator('#status-announcer')).toBeEmpty();
+  await open.focus();
   await expect(open).toBeFocused();
   await expect(page.locator('body')).toHaveAttribute('data-open-calls', '2');
   const scan = await new AxeBuilder({ page }).include('#btn-open').include('#open-result')

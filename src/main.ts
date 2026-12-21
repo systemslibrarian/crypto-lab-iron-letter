@@ -38,6 +38,8 @@ interface Party {
   privateKeyB64: string;
 }
 
+type SealField = "seal-recipient-pk" | "seal-message";
+
 interface AlgoState {
   // "You"/Alice keep the historical field names for backward compatibility
   // (deep links, share URLs, self-test all reference these).
@@ -49,7 +51,7 @@ interface AlgoState {
   eve: Party; // the eavesdropper (wrong key for the failure demo)
   ciphertext: string;
   metrics: Metrics;
-  sealStatus: { kind: "ok" | "error"; text: string } | null;
+  sealStatus: { kind: "ok" | "error"; text: string; invalidFields?: SealField[] } | null;
   ecdhDemo: EcdhDemo | null; // ECIES convergence panel
   keygenBusy: boolean;
   keygenError: string | null;
@@ -796,6 +798,9 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
   // key — never your own — forces the learner to grapple with "I encrypt to
   // SOMEONE ELSE's public key", which is the entire meaning of asymmetry.
   const recipientPublicKey = s.recipientB64 ?? s.bob.publicKeyB64;
+  const invalidSealFields = s.sealStatus?.invalidFields ?? [];
+  const recipientInvalid = invalidSealFields.includes("seal-recipient-pk");
+  const messageInvalid = invalidSealFields.includes("seal-message");
   const publicKeyFormat = () => algo === "ecies" ? term("uncompressed point") : term("SPKI");
   const algoLabel =
     algo === "ecies" ? "ECIES P-256" : algo === "rsa2048" ? "RSA-2048" : "RSA-4096";
@@ -869,7 +874,8 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         <div class="space-y-3">
           <div>
             <label for="seal-recipient-pk" class="text-xs text-zinc-400 block mb-1">Recipient Public Key (${publicKeyFormat()}, ${term("base64url")})</label>
-            <input id="seal-recipient-pk" type="text" aria-describedby="seal-recipient-scope" value="${escapeHtml(recipientPublicKey)}"
+            <input id="seal-recipient-pk" type="text" aria-describedby="seal-recipient-scope${recipientInvalid ? " seal-error" : ""}"
+              ${recipientInvalid ? 'aria-invalid="true"' : ""} value="${escapeHtml(recipientPublicKey)}"
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-xs font-mono rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400"
               placeholder="Paste recipient's public key..."
             />
@@ -877,6 +883,7 @@ function renderAlgoPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
           <div>
             <label for="seal-message" class="text-xs text-zinc-400 block mb-1">Message</label>
             <textarea id="seal-message" rows="3"
+              ${messageInvalid ? 'aria-invalid="true" aria-describedby="seal-error"' : ""}
               class="w-full bg-zinc-950 border border-zinc-500 text-zinc-200 text-sm rounded-lg p-3 focus:outline-2 focus:outline-amber-400 focus:border-amber-400 resize-y"
               placeholder="Type your secret message..."
             >
@@ -1325,7 +1332,11 @@ function bindEvents() {
         if (document.getElementById("status-announcer")?.textContent === "Sealing letter…") announce("");
       } else if (currentTab === algo) {
         const status = document.getElementById("status-announcer")?.textContent;
+        const firstInvalid = s.sealStatus?.invalidFields?.[0];
         renderPreservingInteraction();
+        if (firstInvalid && document.activeElement?.id === "btn-seal") {
+          document.getElementById(firstInvalid)?.focus();
+        }
         announce(status === "Sealing letter…" ? "" : status ?? "");
       }
     }
@@ -1463,6 +1474,7 @@ async function doKeygen(algo: "ecies" | "rsa2048" | "rsa4096") {
 }
 
 function retireSealResult(s: AlgoState, visible = true) {
+  const retiredStatus = s.sealStatus?.text;
   s.sealRevision++;
   s.sealStatus = null;
   s.ciphertext = "";
@@ -1474,6 +1486,15 @@ function retireSealResult(s: AlgoState, visible = true) {
   if (openInput && s.openCiphertextDraft === null) openInput.value = "";
   document.getElementById("seal-output")?.remove();
   document.getElementById("seal-error")?.remove();
+  if (retiredStatus && document.getElementById("status-announcer")?.textContent === retiredStatus) {
+    announce("");
+  }
+  const recipient = document.getElementById("seal-recipient-pk");
+  recipient?.removeAttribute("aria-invalid");
+  recipient?.setAttribute("aria-describedby", "seal-recipient-scope");
+  const message = document.getElementById("seal-message");
+  message?.removeAttribute("aria-invalid");
+  message?.removeAttribute("aria-describedby");
   const copyStatus = document.getElementById("ciphertext-copy-status");
   if (copyStatus) copyStatus.textContent = "";
   clearOpenResult(s);
@@ -1496,8 +1517,14 @@ async function doSeal(algo: "ecies" | "rsa2048" | "rsa4096") {
   const message = (document.getElementById("seal-message") as HTMLTextAreaElement).value;
 
   if (!recipientPkB64 || !message) {
-    s.sealStatus = { kind: "error", text: "Enter a recipient public key and a message to seal." };
-    announce(s.sealStatus.text);
+    const invalidFields: SealField[] = [];
+    if (!recipientPkB64) invalidFields.push("seal-recipient-pk");
+    if (!message) invalidFields.push("seal-message");
+    const text = !recipientPkB64
+      ? message ? "Enter a recipient public key to seal." : "Enter a recipient public key and a message to seal."
+      : "Enter a message to seal.";
+    s.sealStatus = { kind: "error", text, invalidFields };
+    announce(text);
     return;
   }
 

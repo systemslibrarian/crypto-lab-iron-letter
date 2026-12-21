@@ -283,3 +283,53 @@ test('Open keeps its keyboard focus and name through a failed request and retry'
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(scan.violations).toEqual([]);
 });
+
+test('Seal identifies and focuses missing classroom inputs before a successful retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  const generate = page.locator('#btn-keygen');
+  const recipient = page.locator('#seal-recipient-pk');
+  const message = page.locator('#seal-message');
+  const seal = page.locator('#btn-seal');
+  const ciphertext = page.locator('#open-ciphertext');
+
+  await generate.press('Enter');
+  await expect(recipient).not.toHaveValue('');
+  const key = await recipient.inputValue();
+  await message.fill('Café 🔒');
+  await seal.press('Enter');
+  await expect(ciphertext).not.toHaveValue('');
+
+  await recipient.fill('');
+  await message.fill('');
+  await seal.press('Enter');
+  await expect(recipient).toBeFocused();
+  await expect(recipient).toHaveAttribute('aria-invalid', 'true');
+  await expect(recipient).toHaveAccessibleDescription(/Confirm who owns the key.*Enter a recipient public key and a message/);
+  await expect(message).toHaveAttribute('aria-invalid', 'true');
+  await expect(message).toHaveAccessibleDescription('Enter a recipient public key and a message to seal.');
+  await expect(ciphertext).toHaveValue('');
+
+  await recipient.fill(key);
+  await expect(recipient).not.toHaveAttribute('aria-invalid');
+  await expect(message).not.toHaveAttribute('aria-invalid');
+  await expect(page.locator('#seal-error')).toHaveCount(0);
+  await expect(page.locator('#status-announcer')).toBeEmpty();
+  await seal.press('Enter');
+  await expect(message).toBeFocused();
+  await expect(message).toHaveAccessibleDescription('Enter a message to seal.');
+  await expect(recipient).not.toHaveAttribute('aria-invalid');
+
+  const scan = await new AxeBuilder({ page })
+    .include('#seal-recipient-pk').include('#seal-message').include('#seal-error')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await message.fill('Café 🔒');
+  await seal.press('Enter');
+  await expect(ciphertext).not.toHaveValue('');
+  expect(Buffer.from(await ciphertext.inputValue(), 'base64url').length).toBe(107);
+  await page.locator('#btn-open').press('Enter');
+  await expect(page.locator('#open-plaintext')).toHaveText('Café 🔒');
+});

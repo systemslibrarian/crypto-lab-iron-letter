@@ -215,6 +215,17 @@ function render() {
         </div>
       </main>
 
+      <section id="further-reading" aria-labelledby="further-reading-title" class="mt-8 rounded-xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-300">
+        <h2 id="further-reading-title" class="mb-3 text-lg font-semibold text-zinc-100">Further reading</h2>
+        <p class="mb-3">These sources define the key-derivation, key-wrapping and message-protection components used in the workbench.</p>
+        <ul role="list" class="list-disc space-y-3 pl-5">
+          <li role="listitem" data-paper-id="CL18604"><strong>ECIES-style key derivation.</strong> H. Krawczyk and P. Eronen. <cite>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</cite>. RFC 5869, RFC Editor, 2010. <a href="https://doi.org/10.17487/RFC5869" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.17487/RFC5869</a>. Defines the extract-and-expand component used by the local profile.</li>
+          <li role="listitem" data-paper-id="CL18904"><strong>RSA-OAEP key wrapping.</strong> K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. <cite>PKCS #1: RSA Cryptography Specifications Version 2.2</cite>. RFC 8017, RFC Editor, 2016. <a href="https://doi.org/10.17487/RFC8017" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.17487/RFC8017</a>. Defines the RSA-OAEP encryption component used to wrap the content key.</li>
+          <li role="listitem" data-paper-id="CL11469"><strong>AES-GCM message protection.</strong> M J Dworkin. <cite>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</cite>. NIST SP 800-38D, 2007. <a href="https://doi.org/10.6028/NIST.SP.800-38D" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.6028/NIST.SP.800-38D</a>. Defines authenticated encryption with associated data for the payload-protection component.</li>
+        </ul>
+        <p class="mt-3">These component references do not standardize the lab's complete ECIES-style profile.</p>
+      </section>
+
       <div aria-live="polite" aria-atomic="true" id="status-announcer" class="sr-only"></div>
 
       <footer class="mt-12 pt-6 border-t border-zinc-800 text-center">

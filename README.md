@@ -83,6 +83,20 @@ npm install
 npm run dev
 ```
 
+## Further reading
+
+The page lists these component references after the workbench, outside `<main>` and
+before the footer. DOI metadata, editions and catalog identities were checked on
+**21 December 2026 UTC**. This bibliographic update does not claim a new scientific
+reading or a full literature/Accuracy pass; the [verification record](docs/doi-verification.json)
+preserves its scope.
+
+- **ECIES-style key derivation:** H. Krawczyk and P. Eronen. *HMAC-based Extract-and-Expand Key Derivation Function (HKDF)*. RFC 5869, RFC Editor, 2010. [doi:10.17487/RFC5869](https://doi.org/10.17487/RFC5869). Catalog CL18604.
+- **RSA-OAEP key wrapping:** K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. *PKCS #1: RSA Cryptography Specifications Version 2.2*. RFC 8017, RFC Editor, 2016. [doi:10.17487/RFC8017](https://doi.org/10.17487/RFC8017). Catalog CL18904. Crossref records Moriarty separately as editor; that role is retained here.
+- **AES-GCM message protection:** M J Dworkin. *Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC*. NIST SP 800-38D, 2007. [doi:10.6028/NIST.SP.800-38D](https://doi.org/10.6028/NIST.SP.800-38D). Catalog CL11469. The displayed title follows NIST, including the slash in “Galois/Counter”.
+
+These references define components, not the lab's complete ECIES-style profile.
+
 ## Related Demos
 
 - [crypto-lab-rsa-forge](https://systemslibrarian.github.io/crypto-lab-rsa-forge/) — the RSA primitive behind RSA-OAEP, with OAEP/PSS/PKCS#1 attacks.

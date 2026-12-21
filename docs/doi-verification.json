@@ -1,0 +1,74 @@
+{
+  "checkedUtc": "2026-12-21T00:38:44.744937+00:00",
+  "scope": "Bibliographic DOI, edition, author/editor and catalog-identity checks for workbench component references. Official standards descriptions consulted for component roles. No new scientific reading credit, full Accuracy acceptance or cryptanalysis. Full rollout states remain unchanged.",
+  "catalog": "https://docs.google.com/spreadsheets/d/1vHIyL88IBZHCdwqUG6-ilhVkJpnoqcpyl6CZCqxT-kM/edit",
+  "records": [
+    {
+      "catalogId": "CL18604",
+      "catalogRowAtCheck": 43637,
+      "doi": "10.17487/RFC5869",
+      "crossrefDoi": "10.17487/rfc5869",
+      "title": [
+        "HMAC-based Extract-and-Expand Key Derivation Function (HKDF)"
+      ],
+      "subtitle": [],
+      "authors": [
+        "H. Krawczyk",
+        "P. Eronen"
+      ],
+      "editors": [],
+      "year": 2010,
+      "publisher": "RFC Editor",
+      "crossrefPages": null,
+      "officialSource": "https://www.rfc-editor.org/info/rfc5869",
+      "crossrefSource": "https://api.crossref.org/works/10.17487/RFC5869",
+      "note": null
+    },
+    {
+      "catalogId": "CL18904",
+      "catalogRowAtCheck": 43937,
+      "doi": "10.17487/RFC8017",
+      "crossrefDoi": "10.17487/rfc8017",
+      "title": [
+        "PKCS #1: RSA Cryptography Specifications Version 2.2"
+      ],
+      "subtitle": [],
+      "authors": [
+        "B. Kaliski",
+        "J. Jonsson",
+        "A. Rusch"
+      ],
+      "editors": [
+        "K. Moriarty"
+      ],
+      "year": 2016,
+      "publisher": "RFC Editor",
+      "crossrefPages": null,
+      "officialSource": "https://www.rfc-editor.org/info/rfc8017",
+      "crossrefSource": "https://api.crossref.org/works/10.17487/RFC8017",
+      "note": "Crossref lists K. Moriarty as editor, separately from the three authors; the visible citation preserves that role."
+    },
+    {
+      "catalogId": "CL11469",
+      "catalogRowAtCheck": 35035,
+      "doi": "10.6028/NIST.SP.800-38D",
+      "crossrefDoi": "10.6028/nist.sp.800-38d",
+      "title": [
+        "Recommendation for block cipher modes of operation :"
+      ],
+      "subtitle": [
+        "GaloisCounter Mode (GCM) and GMAC"
+      ],
+      "authors": [
+        "M J Dworkin"
+      ],
+      "editors": [],
+      "year": 2007,
+      "publisher": "National Institute of Standards and Technology",
+      "crossrefPages": null,
+      "officialSource": "https://csrc.nist.gov/pubs/sp/800/38/d/final",
+      "crossrefSource": "https://api.crossref.org/works/10.6028/NIST.SP.800-38D",
+      "note": "Crossref splits title/subtitle and omits the slash in GaloisCounter; the visible title follows the official NIST publication title."
+    }
+  ]
+}

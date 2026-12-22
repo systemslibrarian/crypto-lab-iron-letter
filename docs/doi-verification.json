@@ -142,5 +142,11 @@
         "selectionReason": "Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format."
       }
     ]
+  },
+  "presentationMaintenance": {
+    "checkedUtc": "2026-12-22T03:03:07.817547+00:00",
+    "scope": "Existing UI regression assertion only; cryptographic code and test coverage retained.",
+    "reason": "The owner form-accessibility update distinguishes a missing message from a missing recipient. The old retirement regression expected both fields missing although only the message was cleared. Assertion now checks the exact missing-message text, focus, accessible description and invalid-field state, alongside the original prior-result retirement checks.",
+    "previousFailureRun": 50958727285
   }
 }

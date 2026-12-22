@@ -105,7 +105,11 @@ test('student review: rejected operations retire prior results', async ({ page }
   await page.locator('#seal-message').fill('');
   await page.locator('#btn-seal').click();
   const error = page.getByRole('alert');
-  await expect(error).toContainText('Enter a recipient public key and a message to seal.');
+  await expect(error).toHaveText('Enter a message to seal.');
+  await expect(page.locator('#seal-message')).toBeFocused();
+  await expect(page.locator('#seal-message')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#seal-message')).toHaveAccessibleDescription('Enter a message to seal.');
+  await expect(page.locator('#seal-recipient-pk')).not.toHaveAttribute('aria-invalid');
   await expect(page.locator('#btn-copy-ct')).toHaveCount(0);
   await expect(ciphertext).toHaveValue('');
   await expect(result).toBeHidden();

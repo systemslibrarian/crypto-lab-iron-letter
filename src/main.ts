@@ -1587,6 +1587,20 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
     return;
   }
 
+  function readEnvelope<T>(parse: () => T): T | null {
+    if (!stillCurrent()) return null;
+    try {
+      return parse();
+    } catch (error) {
+      const details = error instanceof Error ? error.message : "The envelope could not be read.";
+      ciphertextInput.setAttribute("aria-invalid", "true");
+      ciphertextInput.setAttribute("aria-describedby", "open-plaintext");
+      showResultMessage(details, true, "Open rejected");
+      if (document.activeElement?.id === "btn-open") ciphertextInput.focus();
+      return null;
+    }
+  }
+
   try {
     let plaintext: Uint8Array;
     let timeMs: number;
@@ -1594,14 +1608,16 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
 
     if (algo === "ecies") {
       const privKey = await ecies.importPrivateKey(privKeyB64);
-      const envelope = ecies.deserializeEnvelope(ctText);
+      const envelope = readEnvelope(() => ecies.deserializeEnvelope(ctText));
+      if (!envelope) return;
       envelopeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
       ({ result: plaintext, timeMs } = await measure(() => ecies.open(privKey, envelope)));
     } else {
       const privKey = await rsa.importPrivateKey(privKeyB64);
       const keySize = algo === "rsa2048" ? 2048 : 4096;
       checkRsaTabKey(privKey, keySize, "private key");
-      const envelope = rsa.deserializeEnvelope(ctText, keySize);
+      const envelope = readEnvelope(() => rsa.deserializeEnvelope(ctText, keySize));
+      if (!envelope) return;
       envelopeBytes = envelope.wrappedKey.length + envelope.iv.length + envelope.ciphertext.length;
       ({ result: plaintext, timeMs } = await measure(() => rsa.open(privKey, envelope)));
     }

@@ -127,6 +127,45 @@ test('Open keeps a classroom draft across tabs and resets to the current seal on
   expect(scan.violations).toEqual([]);
 });
 
+test('a malformed envelope identifies its own field and a corrected envelope opens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('.');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').click();
+  const key = page.locator('#open-privkey');
+  const envelope = page.locator('#open-ciphertext');
+  const open = page.getByRole('button', { name: 'Open with entered key' });
+  const result = page.locator('#open-result');
+  const message = 'Café 🔒';
+  await expect(key).not.toHaveValue('');
+  await page.locator('#seal-message').fill(message);
+  await page.locator('#btn-seal').click();
+  await expect(envelope).not.toHaveValue('');
+  const sealed = await envelope.inputValue();
+  expect(Buffer.from(sealed, 'base64url').byteLength).toBe(4 + 65 + 12 + Buffer.byteLength(message) + 16);
+  await open.press('Enter');
+  await expect(result).toContainText(message);
+
+  await envelope.fill('AQ');
+  await expect(result).toBeHidden();
+  await open.press('Enter');
+  await expect(result).toContainText('ECIES payload is too short.');
+  await expect(envelope).toBeFocused();
+  await expect(envelope).toHaveAttribute('aria-invalid', 'true');
+  await expect(envelope).toHaveAccessibleDescription('ECIES payload is too short.');
+  await expect(key).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#open-authentication-scope')).toBeHidden();
+  const scan = await new AxeBuilder({ page }).include('#open-privkey').include('#open-ciphertext').include('#open-result')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await envelope.fill(sealed);
+  await expect(envelope).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(result).toBeHidden();
+  await open.press('Enter');
+  await expect(page.locator('#open-plaintext')).toHaveText(message);
+});
+
 test('regenerating the default recipient retires the previous and pending seals', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('.');

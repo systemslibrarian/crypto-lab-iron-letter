@@ -1,7 +1,7 @@
 {
-  "checkedUtc": "2026-12-21T00:38:44.744937+00:00",
+  "checkedUtc": "2026-12-22T02:55:02.561708+00:00",
   "scope": "Bibliographic DOI, edition, author/editor and catalog-identity checks for workbench component references. Official standards descriptions consulted for component roles. No new scientific reading credit, full Accuracy acceptance or cryptanalysis. Full rollout states remain unchanged.",
-  "catalog": "https://docs.google.com/spreadsheets/d/1vHIyL88IBZHCdwqUG6-ilhVkJpnoqcpyl6CZCqxT-kM/edit",
+  "catalog": "Master Catalog; dated work identities and row positions recorded in catalogSelection.",
   "records": [
     {
       "catalogId": "CL18604",
@@ -69,6 +69,78 @@
       "officialSource": "https://csrc.nist.gov/pubs/sp/800/38/d/final",
       "crossrefSource": "https://api.crossref.org/works/10.6028/NIST.SP.800-38D",
       "note": "Crossref splits title/subtitle and omits the slash in GaloisCounter; the visible title follows the official NIST publication title."
+    },
+    {
+      "doi": "10.6028/NIST.SP.800-186",
+      "crossrefDoi": "10.6028/nist.sp.800-186",
+      "title": "Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters",
+      "authors": [
+        "Lily Chen",
+        "Dustin Moody",
+        "Andrew Regenscheid",
+        "Angela Robinson",
+        "Karen Randall"
+      ],
+      "editors": [],
+      "year": 2023,
+      "publisher": "National Institute of Standards and Technology",
+      "citation": "Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023.",
+      "officialSource": "https://csrc.nist.gov/pubs/sp/800/186/final",
+      "crossrefSource": "https://api.crossref.org/works/10.6028/NIST.SP.800-186",
+      "catalogId": "CL18993",
+      "catalogRowAtCheck": 44026,
+      "catalogIdentityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
+      "checkedUtc": "2026-12-22T02:55:02.561663+00:00",
+      "errataSource": "https://csrc.nist.gov/pubs/sp/800/186/final"
     }
-  ]
+  ],
+  "enrichmentScope": "Minimum-four current catalog DOI readings for the actual hybrid-encryption components. Existing source rows and policy notes retained; cryptographic profiles and scientific acceptance states unchanged.",
+  "addedReadingRecords": [
+    {
+      "label": "P-256 domain parameters",
+      "citation": "Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023.",
+      "doi": "10.6028/NIST.SP.800-186",
+      "catalogId": "CL18993",
+      "checkedUtc": "2026-12-22",
+      "note": "Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format."
+    }
+  ],
+  "catalogSelection": {
+    "checkedUtc": "2026-12-22T02:55:02.561712+00:00",
+    "method": "Direct fit to existing constructions and implementation components; original publications and normative standards preferred. Existing citation copy retained. No new scientific review credit.",
+    "records": [
+      {
+        "doi": "10.17487/RFC5869",
+        "catalogId": "CL18604",
+        "catalogRowAtCheck": 43637,
+        "catalogReviewStatusAtCheck": "Not reviewed",
+        "identityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
+        "selectionReason": "Defines HKDF, used with SHA-256 to derive the ECDH envelope content key."
+      },
+      {
+        "doi": "10.17487/RFC8017",
+        "catalogId": "CL18904",
+        "catalogRowAtCheck": 43937,
+        "catalogReviewStatusAtCheck": "Not reviewed",
+        "identityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
+        "selectionReason": "Defines the RSA-OAEP encoding used by the RSA envelope comparison."
+      },
+      {
+        "doi": "10.6028/NIST.SP.800-38D",
+        "catalogId": "CL11469",
+        "catalogRowAtCheck": 35035,
+        "catalogReviewStatusAtCheck": "Reviewed",
+        "identityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
+        "selectionReason": "Specifies GCM, used for authenticated content encryption in both envelope paths."
+      },
+      {
+        "doi": "10.6028/NIST.SP.800-186",
+        "catalogId": "CL18993",
+        "catalogRowAtCheck": 44026,
+        "catalogReviewStatusAtCheck": "Not reviewed",
+        "identityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
+        "selectionReason": "Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format."
+      }
+    ]
+  }
 }

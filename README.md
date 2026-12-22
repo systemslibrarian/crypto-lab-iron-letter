@@ -95,6 +95,10 @@ preserves its scope.
 - **RSA-OAEP key wrapping:** K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. *PKCS #1: RSA Cryptography Specifications Version 2.2*. RFC 8017, RFC Editor, 2016. [doi:10.17487/RFC8017](https://doi.org/10.17487/RFC8017). Catalog CL18904. Crossref records Moriarty separately as editor; that role is retained here.
 - **AES-GCM message protection:** M J Dworkin. *Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC*. NIST SP 800-38D, 2007. [doi:10.6028/NIST.SP.800-38D](https://doi.org/10.6028/NIST.SP.800-38D). Catalog CL11469. The displayed title follows NIST, including the slash in “Galois/Counter”.
 
+- **P-256 domain parameters.** Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023. [doi:10.6028/NIST.SP.800-186](https://doi.org/10.6028/NIST.SP.800-186). Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format.
+
+Additional catalog selections checked on **22 December 2026 UTC**. Earlier scientific and policy review dates remain unchanged.
+
 These references define components, not the lab's complete ECIES-style profile.
 
 ## Related Demos

@@ -101,6 +101,10 @@ test('student review: rejected operations retire prior results', async ({ page }
   await page.locator('#btn-open').click();
   await expect(result).toContainText('Open rejected');
   await expect(result).not.toContainText('Library notice');
+  await expect(ciphertext).toBeFocused();
+  await expect(ciphertext).toHaveAttribute('aria-invalid', 'true');
+  await expect(ciphertext).toHaveAccessibleDescription('Enter a sealed envelope to open.');
+  await expect(page.locator('#open-privkey')).not.toHaveAttribute('aria-invalid');
 
   await page.locator('#seal-message').fill('');
   await page.locator('#btn-seal').click();
@@ -116,6 +120,32 @@ test('student review: rejected operations retire prior results', async ({ page }
   const scan = await new AxeBuilder({ page }).include('[role="alert"]')
     .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(scan.violations).toEqual([]);
+});
+
+test('Open preserves guidance until every missing field is filled', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('./');
+  const key = page.locator('#open-privkey');
+  const envelope = page.locator('#open-ciphertext');
+  const open = page.getByRole('button', { name: 'Open with entered key' });
+  await open.press('Enter');
+  await expect(key).toBeFocused();
+  await expect(key).toHaveAccessibleDescription(/Use classroom keys only.*Enter a private key and a sealed envelope to open/);
+  await expect(envelope).toHaveAttribute('aria-invalid', 'true');
+  await expect(envelope).toHaveAccessibleDescription('Enter a private key and a sealed envelope to open.');
+
+  await envelope.fill('fictional envelope placeholder');
+  await expect(key).toHaveAttribute('aria-invalid', 'true');
+  await expect(key).toHaveAccessibleDescription(/Enter a private key to open this envelope/);
+  await expect(envelope).not.toHaveAttribute('aria-invalid');
+  const scan = await new AxeBuilder({ page }).include('#open-privkey').include('#open-result')
+    .withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await key.fill('fictional key placeholder');
+  await expect(key).not.toHaveAttribute('aria-invalid');
+  await expect(key).toHaveAccessibleDescription(/^Use classroom keys only/);
+  await expect(page.locator('#open-result')).toBeHidden();
 });
 
 test('Eve checks only the current envelope and distinguishes parse errors from decryption', async ({ page }) => {

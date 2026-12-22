@@ -1357,15 +1357,18 @@ function bindEvents() {
 
   const openKey = document.querySelector<HTMLInputElement>("#open-privkey")!;
   const openCiphertext = document.querySelector<HTMLTextAreaElement>("#open-ciphertext")!;
+  const retireOpenAfterEdit = () => {
+    const hadMissingInput = openKey.hasAttribute("aria-invalid") || openCiphertext.hasAttribute("aria-invalid");
+    clearOpenResult(s);
+    if (!hadMissingInput || !showMissingOpenInputs(openKey, openCiphertext)) announce("");
+  };
   openKey.addEventListener("input", () => {
     s.openKeyDraft = openKey.value;
-    clearOpenResult(s);
-    announce("");
+    retireOpenAfterEdit();
   });
   openCiphertext.addEventListener("input", () => {
     s.openCiphertextDraft = openCiphertext.value;
-    clearOpenResult(s);
-    announce("");
+    retireOpenAfterEdit();
   });
   document.getElementById("btn-open-reset")?.addEventListener("click", () => {
     s.openKeyDraft = null;
@@ -1580,7 +1583,7 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
   const revision = openRevision;
   const stillCurrent = () => revision === openRevision && keyInput.isConnected;
   if (!privKeyB64 || !ctText) {
-    showResultMessage("Enter a private key and a sealed envelope to open.", true, "Open rejected");
+    showMissingOpenInputs(keyInput, ciphertextInput)?.focus();
     return;
   }
 
@@ -1808,6 +1811,31 @@ function clearOpenResult(s: AlgoState) {
   document.getElementById("open-result")?.classList.add("hidden");
   const plaintext = document.getElementById("open-plaintext");
   if (plaintext) plaintext.textContent = "";
+  const key = document.getElementById("open-privkey");
+  key?.removeAttribute("aria-invalid");
+  key?.setAttribute("aria-describedby", "open-key-scope");
+  const envelope = document.getElementById("open-ciphertext");
+  envelope?.removeAttribute("aria-invalid");
+  envelope?.removeAttribute("aria-describedby");
+}
+
+function showMissingOpenInputs(key: HTMLInputElement, envelope: HTMLTextAreaElement) {
+  const missingKey = !key.value.trim();
+  const missingEnvelope = !envelope.value.trim();
+  if (!missingKey && !missingEnvelope) return;
+  if (missingKey) {
+    key.setAttribute("aria-invalid", "true");
+    key.setAttribute("aria-describedby", "open-key-scope open-plaintext");
+  }
+  if (missingEnvelope) {
+    envelope.setAttribute("aria-invalid", "true");
+    envelope.setAttribute("aria-describedby", "open-plaintext");
+  }
+  const message = missingKey && missingEnvelope
+    ? "Enter a private key and a sealed envelope to open."
+    : missingKey ? "Enter a private key to open this envelope." : "Enter a sealed envelope to open.";
+  showResultMessage(message, true, "Open rejected");
+  return missingKey ? key : envelope;
 }
 
 function showResultMessage(message: string, isError: boolean, label = "Decrypted Message") {

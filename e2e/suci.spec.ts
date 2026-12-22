@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("the 5G controls keep focus while replacing the current result", async ({ page }) => {
+test("5G controls preserve focus on ordinary changes and identify invalid subscriber digits", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("tab", { name: "5G identity" }).click();
   const situation = page.getByLabel("Situation");
@@ -22,8 +22,16 @@ test("the 5G controls keep focus while replacing the current result", async ({ p
   await generate.press("Enter");
   await expect(page.locator("#suci-error")).toBeVisible();
   await expect(output).toHaveText("No scheme output generated.");
-  await expect(generate).toBeFocused();
+  await expect(digits).toBeFocused();
+  await expect(digits).toHaveAttribute("aria-invalid", "true");
+  await expect(digits).toHaveAccessibleDescription(/at most 15 digits.*1–9 decimal subscriber digits/);
+  await expect(page.locator("#suci-last-run")).toHaveCount(0);
+  const audit = await new AxeBuilder({ page }).include("section[aria-labelledby=suci-title]")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations).toEqual([]);
   await digits.fill("7");
+  await expect(digits).not.toHaveAttribute("aria-invalid");
+  await expect(digits).toHaveAttribute("aria-describedby", "suci-msin-limit");
   await generate.press("Enter");
   await expect(output).toHaveText("f7");
   await expect(generate).toBeFocused();

@@ -132,6 +132,7 @@ let benchmarkRunning = false;
 let benchmarkFailed = false;
 
 type SuciScenario = "profile-a" | "null" | "emergency";
+const SUCI_MSIN_ERROR = "Enter 1–9 decimal subscriber digits for the 274012 example.";
 const suci: {
   scenario: SuciScenario;
   msin: string;
@@ -304,6 +305,7 @@ function renderTab(id: Tab, label: string): string {
 
 function renderSuci(): string {
   const protectedMode = suci.scenario === "profile-a";
+  const msinInvalid = suci.error === SUCI_MSIN_ERROR;
   return `
     <section class="space-y-5" aria-labelledby="suci-title">
       <div class="rounded-lg border border-zinc-700 bg-zinc-900 p-5">
@@ -316,7 +318,8 @@ function renderSuci(): string {
         <h3 class="text-lg font-semibold text-zinc-100">Build a conceptual SUCI</h3>
         <div class="grid gap-4 sm:grid-cols-2">
           <label class="block text-sm text-zinc-200" for="suci-msin">Synthetic subscriber digits (MSIN; example from Annex C.4.3.1)
-            <input id="suci-msin" type="text" inputmode="numeric" autocomplete="off" aria-describedby="suci-msin-limit"
+            <input id="suci-msin" type="text" inputmode="numeric" autocomplete="off"
+              aria-describedby="suci-msin-limit${msinInvalid ? " suci-error" : ""}" ${msinInvalid ? 'aria-invalid="true"' : ""}
               class="mt-2 block w-full rounded border border-zinc-500 bg-zinc-950 p-2 text-zinc-100"
               value="${escapeHtml(suci.msin)}" />
           </label>
@@ -390,6 +393,9 @@ function renderSuciTransmission(): string {
 function clearSuciResult(placeholder: string): void {
   suci.error = "";
   suci.result = null;
+  const digits = document.getElementById("suci-msin");
+  digits?.removeAttribute("aria-invalid");
+  digits?.setAttribute("aria-describedby", "suci-msin-limit");
   document.getElementById("suci-last-run")?.remove();
   document.getElementById("suci-error")?.remove();
   const output = document.getElementById("suci-fields-output");
@@ -403,7 +409,7 @@ async function runSuci(): Promise<void> {
   clearSuciResult("Generating a new scheme output…");
   try {
     if (!/^[0-9]{1,9}$/.test(msin)) {
-      throw new Error("Enter 1–9 decimal subscriber digits for the 274012 example.");
+      throw new Error(SUCI_MSIN_ERROR);
     }
     const packed = packMsin(msin);
     if (scenario !== "profile-a") {
@@ -441,6 +447,12 @@ async function runSuci(): Promise<void> {
   }
   const transmission = document.getElementById("suci-transmission");
   if (transmission) transmission.innerHTML = renderSuciTransmission();
+  if (suci.error === SUCI_MSIN_ERROR) {
+    const digits = document.getElementById("suci-msin");
+    digits?.setAttribute("aria-invalid", "true");
+    digits?.setAttribute("aria-describedby", "suci-msin-limit suci-error");
+    digits?.focus();
+  }
 }
 
 // ── Teaching helpers: glossary, hex, byte-layout strip ───────────────

@@ -166,6 +166,47 @@ test('a malformed envelope identifies its own field and a corrected envelope ope
   await expect(page.locator('#open-plaintext')).toHaveText(message);
 });
 
+test('an unreadable Open private key identifies its own field and a corrected key opens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('./');
+  await expect(page.getByText('WebCrypto self-check passed')).toBeVisible();
+  await page.locator('#btn-keygen').press('Enter');
+  const key = page.locator('#open-privkey');
+  const envelope = page.locator('#open-ciphertext');
+  const open = page.getByRole('button', { name: 'Open with entered key' });
+  const plaintext = page.locator('#open-plaintext');
+  await expect(key).not.toHaveValue('');
+  const originalKey = await key.inputValue();
+  await page.locator('#seal-message').fill('Classroom letter');
+  await page.locator('#btn-seal').press('Enter');
+  await expect(envelope).not.toHaveValue('');
+  const originalEnvelope = await envelope.inputValue();
+  await open.press('Enter');
+  await expect(plaintext).toHaveText('Classroom letter');
+
+  await key.fill('AA');
+  await open.press('Enter');
+  await expect(page.locator('#open-result')).toContainText('Open rejected');
+  await expect(key).toBeFocused();
+  await expect(key).toHaveAttribute('aria-invalid', 'true');
+  const reason = /Private key is truncated or invalid/;
+  await expect(plaintext).toHaveText('Private key is truncated or invalid.');
+  await expect(key).toHaveAccessibleDescription(/Use classroom keys only.*Private key is truncated or invalid/);
+  await expect(envelope).not.toHaveAttribute('aria-invalid');
+  await expect(envelope).toHaveValue(originalEnvelope);
+  await expect(page.locator('#open-authentication-scope')).toBeHidden();
+  const scan = await new AxeBuilder({ page }).include('#open-privkey').include('#open-result')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(scan.violations).toEqual([]);
+
+  await key.fill(originalKey);
+  await expect(key).not.toHaveAttribute('aria-invalid');
+  await expect(key).not.toHaveAccessibleDescription(reason);
+  await expect(page.locator('#open-result')).toBeHidden();
+  await open.press('Enter');
+  await expect(plaintext).toHaveText('Classroom letter');
+});
+
 test('regenerating the default recipient retires the previous and pending seals', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('.');

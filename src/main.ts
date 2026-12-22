@@ -1587,6 +1587,24 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
     return;
   }
 
+  let privateKey: CryptoKey;
+  try {
+    if (algo === "ecies") {
+      privateKey = await ecies.importPrivateKey(privKeyB64);
+    } else {
+      privateKey = await rsa.importPrivateKey(privKeyB64);
+      checkRsaTabKey(privateKey, algo === "rsa2048" ? 2048 : 4096, "private key");
+    }
+  } catch (error) {
+    if (!stillCurrent()) return;
+    const details = error instanceof Error ? error.message : "The private key could not be read.";
+    keyInput.setAttribute("aria-invalid", "true");
+    keyInput.setAttribute("aria-describedby", "open-key-scope open-plaintext");
+    showResultMessage(details, true, "Open rejected");
+    if (document.activeElement?.id === "btn-open") keyInput.focus();
+    return;
+  }
+
   function readEnvelope<T>(parse: () => T): T | null {
     if (!stillCurrent()) return null;
     try {
@@ -1607,19 +1625,16 @@ async function doOpen(algo: "ecies" | "rsa2048" | "rsa4096") {
     let envelopeBytes: number;
 
     if (algo === "ecies") {
-      const privKey = await ecies.importPrivateKey(privKeyB64);
       const envelope = readEnvelope(() => ecies.deserializeEnvelope(ctText));
       if (!envelope) return;
       envelopeBytes = ecies.ECIES_HEADER_BYTES + envelope.ephemeralPub.length + envelope.iv.length + envelope.ciphertext.length;
-      ({ result: plaintext, timeMs } = await measure(() => ecies.open(privKey, envelope)));
+      ({ result: plaintext, timeMs } = await measure(() => ecies.open(privateKey, envelope)));
     } else {
-      const privKey = await rsa.importPrivateKey(privKeyB64);
       const keySize = algo === "rsa2048" ? 2048 : 4096;
-      checkRsaTabKey(privKey, keySize, "private key");
       const envelope = readEnvelope(() => rsa.deserializeEnvelope(ctText, keySize));
       if (!envelope) return;
       envelopeBytes = envelope.wrappedKey.length + envelope.iv.length + envelope.ciphertext.length;
-      ({ result: plaintext, timeMs } = await measure(() => rsa.open(privKey, envelope)));
+      ({ result: plaintext, timeMs } = await measure(() => rsa.open(privateKey, envelope)));
     }
 
     if (!stillCurrent()) return;

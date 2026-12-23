@@ -9,6 +9,7 @@ import { measure, measureAverage, emptyMetrics, type Metrics } from "./crypto/me
 import { runStartupSelfTest } from "./crypto/selftest";
 import { buildShareUrl, parseCurrentUrl } from "./keyurl";
 import { generateQrSvg } from "./qr";
+import { furtherReadingHtml, relatedDemosHtml } from "./further-reading";
 import {
   SUCI_SPEC, generateHomeNetworkKeys, hex, openProfileA, packMsin, sealProfileA,
   unpackMsin,
@@ -218,17 +219,9 @@ function render() {
         </div>
       </main>
 
-      <section id="further-reading" aria-labelledby="further-reading-title" class="mt-8 rounded-xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-300">
-        <h2 id="further-reading-title" class="mb-3 text-lg font-semibold text-zinc-100">Further reading</h2>
-        <p class="mb-3">These sources define the key-derivation, key-wrapping and message-protection components used in the workbench.</p>
-        <ul role="list" class="list-disc space-y-3 pl-5">
-          <li role="listitem" data-paper-id="CL18604"><strong>ECIES-style key derivation.</strong> H. Krawczyk and P. Eronen. <cite>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</cite>. RFC 5869, RFC Editor, 2010. <a href="https://doi.org/10.17487/RFC5869" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.17487/RFC5869</a>. Defines the extract-and-expand component used by the local profile.</li>
-          <li role="listitem" data-paper-id="CL18904"><strong>RSA-OAEP key wrapping.</strong> K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. <cite>PKCS #1: RSA Cryptography Specifications Version 2.2</cite>. RFC 8017, RFC Editor, 2016. <a href="https://doi.org/10.17487/RFC8017" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.17487/RFC8017</a>. Defines the RSA-OAEP encryption component used to wrap the content key.</li>
-          <li role="listitem" data-paper-id="CL11469"><strong>AES-GCM message protection.</strong> M J Dworkin. <cite>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</cite>. NIST SP 800-38D, 2007. <a href="https://doi.org/10.6028/NIST.SP.800-38D" target="_blank" rel="noopener noreferrer" class="text-amber-300 underline [overflow-wrap:anywhere]">doi:10.6028/NIST.SP.800-38D</a>. Defines authenticated encryption with associated data for the payload-protection component.</li>
-          <li role="listitem" data-reading-added="minimum-four" data-paper-id="CL18993"><strong>P-256 domain parameters.</strong> Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023. <a href="https://doi.org/10.6028/NIST.SP.800-186" target="_blank" rel="noopener noreferrer">doi:10.6028/NIST.SP.800-186</a>. Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format.</li>
-        </ul>
-        <p class="mt-3">These component references do not standardize the lab's complete ECIES-style profile.</p>
-      </section>
+      ${furtherReadingHtml}
+
+      ${relatedDemosHtml}
 
       <div aria-live="polite" aria-atomic="true" id="status-announcer" class="sr-only"></div>
 
@@ -238,14 +231,6 @@ function render() {
         </button>
         <p class="text-xs text-zinc-400 mt-2">
           Cryptographic operations run locally in WebCrypto. The workbench lets you reveal classroom private keys.
-        </p>
-        <p class="text-xs text-zinc-400 mt-2">
-          Related demos:
-          <a href="https://systemslibrarian.github.io/crypto-lab-rsa-forge/" target="_blank" rel="noreferrer" class="underline underline-offset-4 hover:text-zinc-300 transition-colors">crypto-lab-rsa-forge</a> ·
-          <a href="https://systemslibrarian.github.io/crypto-lab-envelope-kms/" target="_blank" rel="noreferrer" class="underline underline-offset-4 hover:text-zinc-300 transition-colors">crypto-lab-envelope-kms</a> ·
-          <a href="https://systemslibrarian.github.io/crypto-lab-ibe-gate/" target="_blank" rel="noreferrer" class="underline underline-offset-4 hover:text-zinc-300 transition-colors">crypto-lab-ibe-gate</a> ·
-          <a href="https://systemslibrarian.github.io/crypto-lab-elgamal-plain/" target="_blank" rel="noreferrer" class="underline underline-offset-4 hover:text-zinc-300 transition-colors">crypto-lab-elgamal-plain</a> ·
-          <a href="https://systemslibrarian.github.io/crypto-lab-curve-lens/" target="_blank" rel="noreferrer" class="underline underline-offset-4 hover:text-zinc-300 transition-colors">crypto-lab-curve-lens</a>
         </p>
         <p class="text-zinc-400" style="font-size: 0.85rem; margin-top: 1.5rem;">
           Whether you eat or drink or whatever you do, do it all for the glory of God. — 1 Corinthians 10:31

@@ -92,6 +92,83 @@
       "catalogIdentityStatus": "Exact DOI and title matched to the current Master Catalog on 2026-12-22. Bibliographic identity only.",
       "checkedUtc": "2026-12-22T02:55:02.561663+00:00",
       "errataSource": "https://csrc.nist.gov/pubs/sp/800/186/final"
+    },
+    {
+      "doi": "10.1007/3-540-45353-9_12",
+      "title": "The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES",
+      "authors": [
+        "Michel Abdalla",
+        "Mihir Bellare",
+        "Phillip Rogaway"
+      ],
+      "year": 2001,
+      "venue": "Topics in Cryptology — CT-RSA 2001 (LNCS 2020)",
+      "publisher": "Springer",
+      "catalogId": "CL29754",
+      "citation": "Michel Abdalla, Mihir Bellare and Phillip Rogaway. The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES. Topics in Cryptology — CT-RSA 2001, LNCS 2020, Springer, 2001.",
+      "checkedUtc": "2026-12-23",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-45353-9_12"
+    },
+    {
+      "doi": "10.1007/BF00124891",
+      "title": "Authentication and Authenticated Key Exchanges",
+      "authors": [
+        "Whitfield Diffie",
+        "Paul C. van Oorschot",
+        "Michael J. Wiener"
+      ],
+      "year": 1992,
+      "venue": "Designs, Codes and Cryptography 2(2)",
+      "publisher": "Springer",
+      "catalogId": "CL15540",
+      "citation": "Whitfield Diffie, Paul C. van Oorschot and Michael J. Wiener. Authentication and Authenticated Key Exchanges. Designs, Codes and Cryptography 2(2), 1992.",
+      "checkedUtc": "2026-12-23",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/bf00124891"
+    },
+    {
+      "doi": "10.1007/BFb0053428",
+      "title": "Optimal Asymmetric Encryption",
+      "authors": [
+        "Mihir Bellare",
+        "Phillip Rogaway"
+      ],
+      "year": 1995,
+      "venue": "Advances in Cryptology — EUROCRYPT '94 (LNCS 950)",
+      "publisher": "Springer",
+      "catalogId": "CL17419",
+      "citation": "Mihir Bellare and Phillip Rogaway. Optimal Asymmetric Encryption. Advances in Cryptology — EUROCRYPT '94, LNCS 950, Springer, 1995.",
+      "checkedUtc": "2026-12-23",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/bfb0053428"
+    },
+    {
+      "doi": "10.1007/3-540-44647-8_14",
+      "title": "A Chosen Ciphertext Attack on RSA Optimal Asymmetric Encryption Padding (OAEP) as Standardized in PKCS #1 v2.0",
+      "authors": [
+        "James Manger"
+      ],
+      "year": 2001,
+      "venue": "Advances in Cryptology — CRYPTO 2001 (LNCS 2139)",
+      "publisher": "Springer",
+      "catalogId": "CL14612",
+      "citation": "James Manger. A Chosen Ciphertext Attack on RSA Optimal Asymmetric Encryption Padding (OAEP) as Standardized in PKCS #1 v2.0. Advances in Cryptology — CRYPTO 2001, LNCS 2139, Springer, 2001.",
+      "checkedUtc": "2026-12-23",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/3-540-44647-8_14"
+    },
+    {
+      "doi": "10.1007/978-3-030-04762-7_7",
+      "title": "Identity Confidentiality in 5G Mobile Telephony Systems",
+      "authors": [
+        "Haibat Khan",
+        "Benjamin Dowling",
+        "Keith M. Martin"
+      ],
+      "year": 2018,
+      "venue": "Security Standardisation Research (SSR 2018)",
+      "publisher": "Springer",
+      "catalogId": "EP2018-0876",
+      "citation": "Haibat Khan, Benjamin Dowling and Keith M. Martin. Identity Confidentiality in 5G Mobile Telephony Systems. Security Standardisation Research (SSR 2018), Springer, 2018.",
+      "checkedUtc": "2026-12-23",
+      "metadataSource": "https://api.openalex.org/works/doi:10.1007/978-3-030-04762-7_7"
     }
   ],
   "enrichmentScope": "Minimum-four current catalog DOI readings for the actual hybrid-encryption components. Existing source rows and policy notes retained; cryptographic profiles and scientific acceptance states unchanged.",

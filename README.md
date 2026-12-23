@@ -85,29 +85,34 @@ npm run dev
 
 ## Further reading
 
-The page lists these component references after the workbench, outside `<main>` and
-before the footer. DOI metadata, editions and catalog identities were checked on
-**21 December 2026 UTC**. This bibliographic update does not claim a new scientific
-reading or a full literature/Accuracy pass; the [verification record](docs/doi-verification.json)
-preserves its scope.
+<!-- BEGIN GENERATED FURTHER READING -->
 
-- **ECIES-style key derivation:** H. Krawczyk and P. Eronen. *HMAC-based Extract-and-Expand Key Derivation Function (HKDF)*. RFC 5869, RFC Editor, 2010. [doi:10.17487/RFC5869](https://doi.org/10.17487/RFC5869). Catalog CL18604.
-- **RSA-OAEP key wrapping:** K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. *PKCS #1: RSA Cryptography Specifications Version 2.2*. RFC 8017, RFC Editor, 2016. [doi:10.17487/RFC8017](https://doi.org/10.17487/RFC8017). Catalog CL18904. Crossref records Moriarty separately as editor; that role is retained here.
-- **AES-GCM message protection:** M J Dworkin. *Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC*. NIST SP 800-38D, 2007. [doi:10.6028/NIST.SP.800-38D](https://doi.org/10.6028/NIST.SP.800-38D). Catalog CL11469. The displayed title follows NIST, including the slash in “Galois/Counter”.
+The research papers and specifications behind this lab: where each construction comes from, the attacks and analyses that test it, and the standards it follows. Each note says what that source adds to this lab.
 
+- **Original DHIES paper.** Michel Abdalla, Mihir Bellare and Phillip Rogaway. The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES. Topics in Cryptology — CT-RSA 2001, LNCS 2020, Springer, 2001. [doi:10.1007/3-540-45353-9_12](https://doi.org/10.1007/3-540-45353-9_12). Analyses DHIES, the Diffie-Hellman integrated encryption scheme that ECIES carries over to elliptic curves: a fresh Diffie-Hellman value is hashed into keys that encrypt and authenticate the message, the pattern behind the lab's ECIES-style P-256 profile.
+- **ECIES-style key derivation.** H. Krawczyk and P. Eronen. HMAC-based Extract-and-Expand Key Derivation Function (HKDF). RFC 5869, RFC Editor, 2010. [doi:10.17487/RFC5869](https://doi.org/10.17487/RFC5869). Defines the extract-and-expand component used by the local profile.
+- **AES-GCM message protection.** M J Dworkin. Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC. NIST SP 800-38D, 2007. [doi:10.6028/NIST.SP.800-38D](https://doi.org/10.6028/NIST.SP.800-38D). Defines authenticated encryption with associated data for the payload-protection component.
 - **P-256 domain parameters.** Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023. [doi:10.6028/NIST.SP.800-186](https://doi.org/10.6028/NIST.SP.800-186). Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format.
+- **Signed key exchange against the man in the middle.** Whitfield Diffie, Paul C. van Oorschot and Michael J. Wiener. Authentication and Authenticated Key Exchanges. Designs, Codes and Cryptography 2(2), 1992. [doi:10.1007/BF00124891](https://doi.org/10.1007/BF00124891). Introduces the Station-to-Station protocol, in which the parties sign the exchanged Diffie-Hellman values so that a substituted key is caught; the man-in-the-middle exhibit shows the same defence when Bob's key arrives signed by his ECDSA identity key and Eve's substitution fails verification.
+- **Original OAEP paper.** Mihir Bellare and Phillip Rogaway. Optimal Asymmetric Encryption. Advances in Cryptology — EUROCRYPT '94, LNCS 950, Springer, 1995. [doi:10.1007/BFb0053428](https://doi.org/10.1007/BFb0053428). Introduces OAEP, the randomized padding applied before the RSA operation in RSA-OAEP, which the RSA-2048 and RSA-4096 tabs use to wrap the AES content key.
+- **RSA-OAEP key wrapping.** K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. PKCS #1: RSA Cryptography Specifications Version 2.2. RFC 8017, RFC Editor, 2016. [doi:10.17487/RFC8017](https://doi.org/10.17487/RFC8017). Defines the RSA-OAEP encryption component used to wrap the content key.
+- **Chosen-ciphertext attack on RSA-OAEP as standardized.** James Manger. A Chosen Ciphertext Attack on RSA Optimal Asymmetric Encryption Padding (OAEP) as Standardized in PKCS #1 v2.0. Advances in Cryptology — CRYPTO 2001, LNCS 2139, Springer, 2001. [doi:10.1007/3-540-44647-8_14](https://doi.org/10.1007/3-540-44647-8_14). A chosen-ciphertext attack on RSA-OAEP as PKCS #1 v2.0 standardized it, the padding the RSA tabs use; read it to see why a decryptor must not let an attacker tell its OAEP decoding failures apart.
+- **Identity confidentiality in 5G.** Haibat Khan, Benjamin Dowling and Keith M. Martin. Identity Confidentiality in 5G Mobile Telephony Systems. Security Standardisation Research (SSR 2018), Springer, 2018. [doi:10.1007/978-3-030-04762-7_7](https://doi.org/10.1007/978-3-030-04762-7_7). Studies how 5G keeps the permanent subscriber identity confidential, the job SUCI Profile A does in the 5G identity tab.
 
-Additional catalog selections checked on **22 December 2026 UTC**. Earlier scientific and policy review dates remain unchanged.
+<!-- END GENERATED FURTHER READING -->
 
-These references define components, not the lab's complete ECIES-style profile.
+## Related demos
 
-## Related Demos
+<!-- BEGIN GENERATED RELATED DEMOS -->
 
-- [crypto-lab-rsa-forge](https://systemslibrarian.github.io/crypto-lab-rsa-forge/) — the RSA primitive behind RSA-OAEP, with OAEP/PSS/PKCS#1 attacks.
-- [crypto-lab-envelope-kms](https://systemslibrarian.github.io/crypto-lab-envelope-kms/) — DEK/KEK envelope encryption and key wrapping in the large.
-- [crypto-lab-ibe-gate](https://systemslibrarian.github.io/crypto-lab-ibe-gate/) — identity-based public-key encryption, an alternative sealing model.
-- [crypto-lab-elgamal-plain](https://systemslibrarian.github.io/crypto-lab-elgamal-plain/) — another asymmetric encryption scheme with homomorphic structure.
-- [crypto-lab-curve-lens](https://systemslibrarian.github.io/crypto-lab-curve-lens/) — the ECDH key agreement at the heart of ECIES.
+- [RSA Forge](https://systemslibrarian.github.io/crypto-lab-rsa-forge/)
+- [Curve Lens](https://systemslibrarian.github.io/crypto-lab-curve-lens/)
+- [DH MITM](https://systemslibrarian.github.io/crypto-lab-diffie-hellman-mitm/)
+- [Envelope KMS](https://systemslibrarian.github.io/crypto-lab-envelope-kms/)
+- [IBE Gate](https://systemslibrarian.github.io/crypto-lab-ibe-gate/)
+- [ElGamal Plain](https://systemslibrarian.github.io/crypto-lab-elgamal-plain/)
+
+<!-- END GENERATED RELATED DEMOS -->
 
 ---
 

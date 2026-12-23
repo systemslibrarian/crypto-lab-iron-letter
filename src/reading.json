@@ -1,0 +1,74 @@
+[
+  {
+    "label": "Original DHIES paper",
+    "citation": "Michel Abdalla, Mihir Bellare and Phillip Rogaway. The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES. Topics in Cryptology — CT-RSA 2001, LNCS 2020, Springer, 2001.",
+    "doi": "10.1007/3-540-45353-9_12",
+    "catalogId": "CL29754",
+    "checkedUtc": "2026-12-23",
+    "note": "Analyses DHIES, the Diffie-Hellman integrated encryption scheme that ECIES carries over to elliptic curves: a fresh Diffie-Hellman value is hashed into keys that encrypt and authenticate the message, the pattern behind the lab's ECIES-style P-256 profile."
+  },
+  {
+    "label": "ECIES-style key derivation",
+    "citation": "H. Krawczyk and P. Eronen. HMAC-based Extract-and-Expand Key Derivation Function (HKDF). RFC 5869, RFC Editor, 2010.",
+    "doi": "10.17487/RFC5869",
+    "catalogId": "CL18604",
+    "checkedUtc": "2026-12-21",
+    "note": "Defines the extract-and-expand component used by the local profile."
+  },
+  {
+    "label": "AES-GCM message protection",
+    "citation": "M J Dworkin. Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC. NIST SP 800-38D, 2007.",
+    "doi": "10.6028/NIST.SP.800-38D",
+    "catalogId": "CL11469",
+    "checkedUtc": "2026-12-21",
+    "note": "Defines authenticated encryption with associated data for the payload-protection component."
+  },
+  {
+    "label": "P-256 domain parameters",
+    "citation": "Lily Chen, Dustin Moody, Andrew Regenscheid, Angela Robinson, Karen Randall. Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters. NIST SP 800-186, 2023.",
+    "doi": "10.6028/NIST.SP.800-186",
+    "catalogId": "CL18993",
+    "checkedUtc": "2026-12-22",
+    "note": "Defines the P-256 domain parameters used by the lab-local ECDH envelope. HKDF and GCM define separate key-derivation and authenticated-encryption components; the complete envelope remains a lab-local format."
+  },
+  {
+    "label": "Signed key exchange against the man in the middle",
+    "citation": "Whitfield Diffie, Paul C. van Oorschot and Michael J. Wiener. Authentication and Authenticated Key Exchanges. Designs, Codes and Cryptography 2(2), 1992.",
+    "doi": "10.1007/BF00124891",
+    "catalogId": "CL15540",
+    "checkedUtc": "2026-12-23",
+    "note": "Introduces the Station-to-Station protocol, in which the parties sign the exchanged Diffie-Hellman values so that a substituted key is caught; the man-in-the-middle exhibit shows the same defence when Bob's key arrives signed by his ECDSA identity key and Eve's substitution fails verification."
+  },
+  {
+    "label": "Original OAEP paper",
+    "citation": "Mihir Bellare and Phillip Rogaway. Optimal Asymmetric Encryption. Advances in Cryptology — EUROCRYPT '94, LNCS 950, Springer, 1995.",
+    "doi": "10.1007/BFb0053428",
+    "catalogId": "CL17419",
+    "checkedUtc": "2026-12-23",
+    "note": "Introduces OAEP, the randomized padding applied before the RSA operation in RSA-OAEP, which the RSA-2048 and RSA-4096 tabs use to wrap the AES content key."
+  },
+  {
+    "label": "RSA-OAEP key wrapping",
+    "citation": "K. Moriarty (ed.), B. Kaliski, J. Jonsson and A. Rusch. PKCS #1: RSA Cryptography Specifications Version 2.2. RFC 8017, RFC Editor, 2016.",
+    "doi": "10.17487/RFC8017",
+    "catalogId": "CL18904",
+    "checkedUtc": "2026-12-21",
+    "note": "Defines the RSA-OAEP encryption component used to wrap the content key."
+  },
+  {
+    "label": "Chosen-ciphertext attack on RSA-OAEP as standardized",
+    "citation": "James Manger. A Chosen Ciphertext Attack on RSA Optimal Asymmetric Encryption Padding (OAEP) as Standardized in PKCS #1 v2.0. Advances in Cryptology — CRYPTO 2001, LNCS 2139, Springer, 2001.",
+    "doi": "10.1007/3-540-44647-8_14",
+    "catalogId": "CL14612",
+    "checkedUtc": "2026-12-23",
+    "note": "A chosen-ciphertext attack on RSA-OAEP as PKCS #1 v2.0 standardized it, the padding the RSA tabs use; read it to see why a decryptor must not let an attacker tell its OAEP decoding failures apart."
+  },
+  {
+    "label": "Identity confidentiality in 5G",
+    "citation": "Haibat Khan, Benjamin Dowling and Keith M. Martin. Identity Confidentiality in 5G Mobile Telephony Systems. Security Standardisation Research (SSR 2018), Springer, 2018.",
+    "doi": "10.1007/978-3-030-04762-7_7",
+    "catalogId": "EP2018-0876",
+    "checkedUtc": "2026-12-23",
+    "note": "Studies how 5G keeps the permanent subscriber identity confidential, the job SUCI Profile A does in the 5G identity tab."
+  }
+]

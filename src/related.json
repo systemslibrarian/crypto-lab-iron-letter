@@ -1,0 +1,8 @@
+[
+  { "id": "rsa-forge", "title": "RSA Forge" },
+  { "id": "curve-lens", "title": "Curve Lens" },
+  { "id": "diffie-hellman-mitm", "title": "DH MITM" },
+  { "id": "envelope-kms", "title": "Envelope KMS" },
+  { "id": "ibe-gate", "title": "IBE Gate" },
+  { "id": "elgamal-plain", "title": "ElGamal Plain" }
+]

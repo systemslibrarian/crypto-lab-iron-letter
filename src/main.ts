@@ -929,13 +929,14 @@ ${escapeHtml(s.sealDraft)}</textarea>
             <div id="seal-output" class="mt-3">
               <div class="flex items-center justify-between mb-1">
                 <div class="text-xs text-zinc-400">Last successful seal (${m.ciphertextSizeBytes} binary envelope bytes) — ${m.encryptTimeMs.toFixed(1)}ms</div>
-                <button id="btn-copy-ct" aria-label="Copy ciphertext to clipboard" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
+                <button id="btn-copy-ct" aria-label="Copy ciphertext to clipboard"${algo === "ecies" ? "" : ' aria-describedby="rsa-envelope-scope"'} class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg bg-zinc-800 border border-zinc-500 text-zinc-300 hover:bg-zinc-700 transition-colors focus:outline-2 focus:outline-amber-400 focus:outline-offset-2">
                   <span aria-hidden="true">📋</span> Copy
                 </button>
               </div>
               <p class="text-xs text-zinc-400 mb-1">What is actually inside a sealed letter — mapped onto the real bytes:</p>
+              ${algo === "ecies" ? "" : `<p id="rsa-envelope-scope" class="text-xs text-zinc-300 mb-2">This classroom envelope uses Iron Letter’s own byte layout. It carries no version or suite identifier. Open it with the matching RSA tab and classroom key. For storage or exchange with other tools, use a format those tools support.</p>`}
               ${renderCiphertextLayout(algo)}
-              <div class="mt-2 font-mono text-xs text-sky-400 bg-zinc-950 p-3 rounded-lg break-all max-h-32 overflow-y-auto" tabindex="0" role="region" aria-label="Encrypted ciphertext as base64url">${escapeHtml(s.ciphertext)}</div>
+              <div class="mt-2 font-mono text-xs text-sky-400 bg-zinc-950 p-3 rounded-lg break-all max-h-32 overflow-y-auto" tabindex="0" role="region" aria-label="Encrypted ciphertext as base64url"${algo === "ecies" ? "" : ' aria-describedby="rsa-envelope-scope"'}>${escapeHtml(s.ciphertext)}</div>
             </div>
           `
               : ""

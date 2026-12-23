@@ -223,13 +223,15 @@ html[data-theme="light"] .theme-toggle:hover {
   color: var(--color-zinc-900);
 }
 
-.cl-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:clamp(1rem,4vw,3rem);flex-wrap:wrap;margin:clamp(1rem,3vw,2rem) 0 1.5rem;}
+.cl-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:clamp(1rem,4vw,3rem);flex-wrap:wrap;margin:clamp(1rem,3vw,2rem) 0 1.5rem;padding:1.25rem 0 1.5rem;border-bottom:1px solid var(--color-zinc-800);}
 .cl-hero-main{flex:1 1 22rem;min-width:min(100%,20rem);}
 /* Color comes from Tailwind text-* utilities on the elements (which already have
    light-theme contrast overrides above); these rules own layout/typography only. */
 .cl-hero-title{margin:0;font-size:clamp(1.6rem,3.8vw,2.7rem);font-weight:700;line-height:1.1;letter-spacing:.01em;}
 .cl-hero-sub{margin:.4rem 0 0;font-size:clamp(.9rem,1.6vw,1.05rem);letter-spacing:.01em;opacity:.85;}
 .cl-hero-desc{margin:.55rem 0 0;font-size:1rem;line-height:1.5;max-width:60ch;}
+/* The startup self-check line sits in the hero, so nothing stands between the hero and the exhibit strip. */
+.cl-hero-status > *{margin:.75rem 0 0;text-align:left;}
 .cl-hero-why{flex:0 1 min(40%,26rem);min-width:min(100%,15rem);border:1px solid var(--color-zinc-700);border-radius:10px;padding:.85rem 1.05rem;background:color-mix(in srgb, var(--color-amber-400) 8%, transparent);}
 .cl-hero-why-label{display:block;font-size:.68rem;font-weight:700;letter-spacing:.14em;}
 .cl-hero-why-text{margin:.35rem 0 0;font-size:.95rem;line-height:1.5;}
@@ -426,12 +428,77 @@ html[data-theme="light"] .mitm-step .text-zinc-400 { color: #a1a1aa !important; 
   .suci-fields dd { margin-bottom: 0.65rem; }
 }
 
-/* ── The end of the page: Further reading, then Related demos ──────────
-   Both blocks are rendered from src/reading.json and src/related.json by
+/* ── Exhibit strip ─────────────────────────────────────────────────────
+   The five algorithm tabs keep their tab semantics (role="tablist", arrow
+   keys, Home, End) and take the shared strip look. --strip-line is the cell
+   boundary, zinc-500: 4.12:1 on the zinc-950 page, 3.67:1 on a zinc-900 cell
+   and 3.16:1 on a hovered cell. Each cell draws its top and left line as real
+   borders (e2e/nontext.ts measures borders, not box-shadow); the list draws
+   the right and bottom edge. */
+.exhibit-strip { --strip-line: var(--color-zinc-500); margin: 1.25rem 0; }
+.exhibit-strip > ol,
+.exhibit-strip[role="tablist"] {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  list-style: none;
+  border-right: 1px solid var(--strip-line);
+  border-bottom: 1px solid var(--strip-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.exhibit-strip > ol { margin: 0; }
+.exhibit-strip > ol > li { display: flex; }
+.exhibit-strip-item {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  min-height: 3.25rem;
+  margin: 0;
+  padding: .65rem .7rem;
+  border: 0;
+  border-top: 1px solid var(--strip-line);
+  border-left: 1px solid var(--strip-line);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: var(--color-zinc-900);
+  color: var(--color-zinc-100);
+  font: inherit;
+  font-size: .8rem;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.exhibit-strip-num { display: block; margin-bottom: .2rem; color: var(--color-zinc-400); font-size: .68rem; letter-spacing: .08em; }
+.exhibit-strip-item:hover { background: color-mix(in srgb, var(--color-amber-400) 8%, var(--color-zinc-900)); }
+/* The strip clips its cells (overflow: hidden), so the ring is drawn inside the cell. */
+.exhibit-strip-item:focus-visible { outline: 2px solid var(--color-amber-400); outline-offset: -2px; }
+.exhibit-strip-item[aria-selected="true"],
+.exhibit-strip-item[aria-current="true"] { border-bottom-color: var(--color-amber-400); }
+.exhibit-strip-item[aria-selected="true"] .exhibit-strip-num { color: var(--color-amber-400); }
+@media (max-width: 760px) {
+  .exhibit-strip > ol,
+  .exhibit-strip[role="tablist"] { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* An odd last cell takes the whole row. */
+  .exhibit-strip > ol > li:last-child:nth-child(odd),
+  .exhibit-strip[role="tablist"] > .exhibit-strip-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* A click on a strip cell brings the panel's top to just under the sticky top bar. */
+#tabpanel { scroll-margin-top: 4.5rem; }
+
+/* ── The end of the page: Further reading, Related demos, the verse ────
+   The two lists are rendered from src/reading.json and src/related.json by
    src/further-reading.ts. The standard rules, mapped to this lab's palette:
-   surface zinc-900, border zinc-700, dim text zinc-400, accent amber. */
+   surface zinc-900, border zinc-700, dim text zinc-400, accent amber. All
+   three blocks sit in the page's one column, after <main>. */
 #further-reading,
-.related-demos { box-sizing: border-box; }
+.related-demos,
+.scripture-footer { box-sizing: border-box; }
 #further-reading {
   margin: 2.5rem 0 1.5rem;
   padding: 1.25rem 1.25rem 1rem;
@@ -462,6 +529,10 @@ html[data-theme="light"] .mitm-step .text-zinc-400 { color: #a1a1aa !important; 
 .related-demos a:hover,
 .related-demos a:focus-visible { border-color: var(--color-amber-400); text-decoration: underline; }
 .related-demos a:focus-visible { outline: 2px solid var(--color-amber-400); outline-offset: 2px; }
+.scripture-footer { margin: 0; padding: 1.25rem 0 2.5rem; border-top: 1px solid var(--color-zinc-800); color: var(--color-zinc-400); text-align: center; }
+.scripture-footer p { margin: .35rem 0; line-height: 1.55; }
+.scripture-footer .footer-links { font-size: .75rem; }
+.scripture-footer .scripture-verse { margin-top: 1.25rem; font-size: .85rem; }
 @media (max-width: 480px) {
   #further-reading { padding: 1rem .9rem .85rem; }
 }

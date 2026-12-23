@@ -196,6 +196,7 @@ function render() {
           <h1 class="cl-hero-title text-zinc-100"><span class="text-amber-400">⛒</span> Iron Letter</h1>
           <p class="cl-hero-sub text-zinc-400">Iron Letter ECIES-style P-256 profile · RSA-OAEP</p>
           <p class="cl-hero-desc text-zinc-300">Seals a message to a recipient's public key with a local ECIES-style P-256 profile and RSA-OAEP side by side, so you can compare their keys, ciphertexts, and timings live in WebCrypto.</p>
+          <div id="self-test-status" class="cl-hero-status">${renderSelfTest()}</div>
         </div>
         <aside class="cl-hero-why" aria-label="Why it matters">
           <span class="cl-hero-why-label text-amber-400">WHY IT MATTERS</span>
@@ -203,14 +204,14 @@ function render() {
         </aside>
       </header>
 
-      <div id="self-test-status">${renderSelfTest()}</div>
+      <div aria-live="polite" aria-atomic="true" id="status-announcer" class="sr-only"></div>
 
-      <nav class="flex flex-wrap gap-1 mb-6 border-b border-zinc-800" role="tablist" aria-label="Encryption algorithms">
-        ${renderTab("ecies", "ECIES-style P-256")}
-        ${renderTab("rsa2048", "RSA-2048")}
-        ${renderTab("rsa4096", "RSA-4096")}
-        ${renderTab("compare", "Compare")}
-        ${renderTab("suci", "5G identity")}
+      <nav class="exhibit-strip" role="tablist" aria-label="Encryption algorithms">
+        ${renderTab("ecies", "ECIES-style P-256", 1)}
+        ${renderTab("rsa2048", "RSA-2048", 2)}
+        ${renderTab("rsa4096", "RSA-4096", 3)}
+        ${renderTab("compare", "Compare", 4)}
+        ${renderTab("suci", "5G identity", 5)}
       </nav>
 
       <main id="main-content">
@@ -223,18 +224,14 @@ function render() {
 
       ${relatedDemosHtml}
 
-      <div aria-live="polite" aria-atomic="true" id="status-announcer" class="sr-only"></div>
-
-      <footer class="mt-12 pt-6 border-t border-zinc-800 text-center">
-        <button id="btn-how" class="text-xs text-zinc-400 hover:text-zinc-300 underline underline-offset-4 transition-colors">
-          How It Works
-        </button>
-        <p class="text-xs text-zinc-400 mt-2">
+      <footer class="scripture-footer">
+        <p class="footer-links">
+          <button id="btn-how" class="text-zinc-400 hover:text-zinc-300 underline underline-offset-4 transition-colors">How It Works</button>
+        </p>
+        <p class="footer-links">
           Cryptographic operations run locally in WebCrypto. The workbench lets you reveal classroom private keys.
         </p>
-        <p class="text-zinc-400" style="font-size: 0.85rem; margin-top: 1.5rem;">
-          Whether you eat or drink or whatever you do, do it all for the glory of God. — 1 Corinthians 10:31
-        </p>
+        <p class="scripture-verse">So whether you eat or drink or whatever you do, do it all for the glory of God. — 1 Corinthians 10:31</p>
       </footer>
     </div>
 
@@ -272,7 +269,7 @@ function renderSelfTest(): string {
   </div>`;
 }
 
-function renderTab(id: Tab, label: string): string {
+function renderTab(id: Tab, label: string, number: number): string {
   const active = currentTab === id;
   return `<button
     id="tab-${id}"
@@ -281,12 +278,8 @@ function renderTab(id: Tab, label: string): string {
     aria-selected="${active}"
     aria-controls="tabpanel"
     tabindex="${active ? "0" : "-1"}"
-    class="min-h-[44px] px-4 py-2 text-sm font-medium transition-colors ${
-      active
-        ? "text-amber-400 border-b-2 border-amber-400 -mb-px"
-        : "text-zinc-400 hover:text-zinc-200"
-    }"
-  >${label}</button>`;
+    class="exhibit-strip-item"
+  ><span class="exhibit-strip-num" aria-hidden="true">${String(number).padStart(2, "0")}</span> ${label}</button>`;
 }
 
 function renderSuci(): string {
@@ -1168,18 +1161,24 @@ function renderShareQr(algo: "ecies" | "rsa2048" | "rsa4096") {
   }
 }
 
+function selectTab(tab: Tab, scrollToPanel: boolean) {
+  currentTab = tab;
+  render();
+  document.getElementById(`tab-${tab}`)?.focus({ preventScroll: true });
+  if (scrollToPanel) document.getElementById("tabpanel")?.scrollIntoView({ block: "start" });
+}
+
 function bindEvents() {
   document.getElementById("btn-theme")?.addEventListener("click", () => {
     const nextTheme: Theme = getCurrentTheme() === "dark" ? "light" : "dark";
     applyTheme(nextTheme);
   });
 
-  // Tab switching
+  // Tab switching. A pointer click also brings the panel's top to just under
+  // the sticky top bar; keyboard activation keeps the focused tab in view.
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentTab = btn.dataset["tab"] as Tab;
-      render();
-      document.getElementById(btn.id)?.focus({ preventScroll: true });
+    btn.addEventListener("click", (event) => {
+      selectTab(btn.dataset["tab"] as Tab, event.detail > 0);
     });
   });
 
@@ -1207,7 +1206,7 @@ function bindEvents() {
     }
   });
 
-  // Tab keyboard navigation (arrow keys)
+  // Tab keyboard navigation (arrow keys, Home and End)
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((btn) => {
     btn.addEventListener("keydown", (e) => {
       const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tab]"));
@@ -1215,9 +1214,11 @@ function bindEvents() {
       let next = -1;
       if (e.key === "ArrowRight") next = (idx + 1) % tabs.length;
       else if (e.key === "ArrowLeft") next = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = tabs.length - 1;
       if (next >= 0) {
         e.preventDefault();
-        tabs[next]!.click();
+        selectTab(tabs[next]!.dataset["tab"] as Tab, false);
       }
     });
   });

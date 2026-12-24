@@ -33,21 +33,6 @@ button:disabled {
   }
 }
 
-/* Skip link */
-.skip-link {
-  position: absolute;
-  top: -100%;
-  left: 0;
-  z-index: 100;
-  padding: 0.5rem 1rem;
-  background-color: #f59e0b;
-  color: #000;
-  font-weight: 600;
-}
-.skip-link:focus {
-  top: 0;
-}
-
 .theme-toggle {
   position: absolute;
   top: 0;

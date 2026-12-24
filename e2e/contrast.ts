@@ -486,12 +486,9 @@ export async function auditContrast(page: Page): Promise<ContrastFailure[]> {
       const r = rectOf(el);
       if (r.width <= 0 || r.height <= 0) return false;
       // Text parked off the left/top edge of the page paints no pixels. This is
-      // the WCAG-sanctioned "visually hidden until focused" idiom, used by both
-      // skip links here — the shared header's `.cl-skip-link` parks at
-      // `top: -3rem` and the lab's own `.skip-link` off-screen, each sliding
-      // into view only on focus. Measuring the parked copy invents a failure
-      // for text that is not on screen; the focused rendering is a real state
-      // and the gate scans it explicitly instead.
+      // the WCAG-sanctioned "visually hidden until focused" idiom. The
+      // shared skip link parks above the viewport, and the gate scans its
+      // visible rendering when focused.
       // DOCUMENT space, not viewport space. `getBoundingClientRect()` is
       // viewport-relative, so once Playwright scrolls a control into view every
       // element ABOVE the viewport has `bottom <= 0` and this guard silently

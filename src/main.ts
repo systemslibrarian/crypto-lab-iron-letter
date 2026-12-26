@@ -654,18 +654,18 @@ function renderMitmPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
         The wrong-key button above shows Eve failing <em>passively</em>. But encryption alone never tells Alice
         <em>whose</em> public key she just received. Let Eve hand Alice her own key instead of Bob's and run it:
         Alice's letter is sealed to Eve, Eve opens it for real, re-seals to Bob, and both ends see an ordinary exchange.
-        Then run the same attack against a channel where Bob's key arrives <em>signed</em> by his long-term
+        Then run the same attack against a channel where Bob's key arrives <em>signed</em> by his
         ${term("ECDSA", "ECDSA")} identity key.
       </p>
       ${controls}
       <div id="mitm-result" aria-live="polite" class="mt-4">
         ${run ? renderMitmRun(run) : `<p class="text-xs text-zinc-400">Run either variant to populate this panel with that run's real bytes.</p>`}
       </div>
-      <p class="text-xs text-zinc-400 mt-3">
-        Each run generates fresh P-256 keypairs for Bob and Eve plus long-term ECDSA identity keys, then performs the real
-        derivations, seals, opens and signature verifications shown above. Alice is assumed to already know Bob's
-        <em>identity</em> public key out of band — that assumption is the trust anchor the whole authenticated path rests on,
-        and it is what a trusted ${term("PKI", "PKI")} or a fingerprint comparison over an authenticated channel can provide.
+      <p id="identity-key-scope" class="text-xs text-zinc-400 mt-3">
+        The lab generates fresh ECDH and ECDSA keypairs on each run. The simulated Alice starts with Bob’s trusted identity
+        public key for that run. The signature covers Bob’s ECDH public-key bytes. In a deployed protocol, a trusted
+        ${term("PKI", "PKI")} or an authenticated fingerprint comparison can establish that trust. This exercise does
+        not model how Alice first gets the trusted key or how the parties manage expiration, revocation or key rotation.
       </p>
     </section>
   `;

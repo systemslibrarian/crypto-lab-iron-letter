@@ -1014,11 +1014,12 @@ function renderCompare(): string {
           ? `<p class="text-sm text-zinc-400">Run the benchmark above, or generate keys and encrypt messages in each tab, to see comparisons.</p>`
           : `
         <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Algorithm comparison table">
-          <table class="w-full text-sm">
+          <table class="w-full text-sm" aria-describedby="comparison-key-encodings">
+            <caption class="sr-only">Key and envelope measurements</caption>
             <thead>
               <tr class="text-zinc-400 text-xs text-left border-b border-zinc-800">
-                <th class="py-2 pr-4">Metric</th>
-                ${algos.map((a) => `<th class="py-2 px-4">${labels[a]}</th>`).join("")}
+                <th scope="col" class="py-2 pr-4">Metric</th>
+                ${algos.map((a) => `<th scope="col" class="py-2 px-4">${labels[a]}</th>`).join("")}
               </tr>
             </thead>
             <tbody class="text-zinc-300">
@@ -1042,10 +1043,9 @@ function renderCompare(): string {
           3,072-bit and 7,680-bit RSA moduli for the 128-bit and 192-bit categories, respectively.
           The table gives no point estimate for RSA-4096.
         </p>
-        <p class="text-xs text-zinc-300 mt-2 p-3 rounded-lg border border-amber-800 bg-zinc-950">
-          <strong class="text-amber-300">Compare the encodings:</strong> The lab exports a P-256 public key as a
-          65-byte uncompressed point and exports RSA keys as SPKI DER, which includes algorithm and encoding fields.
-          Key sizes count the exported bytes. Envelope sizes include lab headers where present, the ephemeral public key or wrapped AES key, the IV, ciphertext and authentication tag. The copyable base64url text encodes these same bytes and has a different length. Use the classical strength row to compare estimated resistance.
+        <p id="comparison-key-encodings" class="text-xs text-zinc-300 mt-2 p-3 rounded-lg border border-amber-800 bg-zinc-950">
+          <strong class="text-amber-300">Compare the encodings:</strong> The P-256 public key is a 65-byte uncompressed point.
+          RSA public keys use SPKI DER. Private keys for all three workbenches use PKCS #8 DER. Key sizes count the exported bytes. Envelope sizes include lab headers where present, the ephemeral public key or wrapped AES key, the IV, ciphertext and authentication tag. The copyable base64url text encodes these same bytes and has a different length. Use the classical strength row to compare estimated resistance.
         </p>
 
         <!-- Key size visual bar chart -->
@@ -1078,7 +1078,7 @@ function renderCompare(): string {
 
 function compareRow(label: string, values: string[]): string {
   return `<tr class="border-b border-zinc-800/50">
-    <td class="py-2 pr-4 text-zinc-400">${label}</td>
+    <th scope="row" class="py-2 pr-4 text-zinc-400 font-normal text-left">${label}</th>
     ${values.map((v) => `<td class="py-2 px-4 font-mono">${v}</td>`).join("")}
   </tr>`;
 }

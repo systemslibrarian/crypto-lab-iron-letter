@@ -16,9 +16,18 @@ test("the comparison identifies the exported key formats and missing measurement
     'href', 'https://doi.org/10.6028/NIST.SP.800-57pt1r5',
   );
 
-  await expect(page.getByText("Compare the encodings:").locator("..")).toContainText(
-    /65-byte uncompressed point.*SPKI DER/,
+  const table = page.getByRole("table", { name: "Key and envelope measurements" });
+  await expect(table).toHaveAccessibleDescription(
+    /65-byte uncompressed point.*RSA public keys use SPKI DER.*Private keys for all three workbenches use PKCS #8 DER/,
   );
+  await expect(table.getByRole("columnheader", { name: "ECIES P-256" })).toHaveAttribute("scope", "col");
+  for (const metric of ["Public key size", "Private key size", "Opened envelope size"]) {
+    await expect(table.getByRole("rowheader", { name: metric })).toHaveAttribute("scope", "row");
+  }
+  const { violations } = await new AxeBuilder({ page })
+    .include('[aria-label="Algorithm comparison table"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(violations).toEqual([]);
   await expect(page.getByRole("img", { name: "ECIES P-256: 65 bytes" })).toBeVisible();
   await expect(page.getByRole("img", { name: "RSA-2048: size not measured" })).toHaveText(/—/);
   await expect(page.getByRole("img", { name: "RSA-4096: size not measured" })).toHaveText(/—/);
@@ -49,7 +58,9 @@ test("workbench Seal and Open measurements identify different envelopes", async 
   await expect(page.locator("#open-plaintext")).toHaveText("A");
 
   const compare = page.locator('[data-tab="compare"]');
-  const value = (row: string) => page.getByRole("row").filter({ hasText: row }).getByRole("cell").nth(1);
+  const value = (row: string) => page.getByRole("row").filter({
+    has: page.getByRole("rowheader", { name: row, exact: true }),
+  }).getByRole("cell").first();
   await compare.press("Enter");
   await expect(value("Sealed envelope size")).toHaveText("120 B");
   await expect(value("Opened envelope size")).toHaveText("98 B");
@@ -102,16 +113,18 @@ test("the benchmark reports its own samples and preserves the learner's letter",
   await expect(page.getByText(/70 plaintext bytes/)).toContainText('Open repeats the last envelope sealed by that algorithm');
   const envelopeSizes = page.getByRole('row').filter({ hasText: 'Binary envelope size' });
   const plaintextBytes = Buffer.byteLength('Iron Letter benchmark — the quick brown fox jumps over the lazy dog.');
+  await expect(envelopeSizes.getByRole('rowheader')).toHaveText('Binary envelope size');
   await expect(envelopeSizes.getByRole('cell')).toHaveText([
-    'Binary envelope size', `${plaintextBytes + 4 + 65 + 12 + 16} B`,
+    `${plaintextBytes + 4 + 65 + 12 + 16} B`,
     `${plaintextBytes + 2048 / 8 + 12 + 16} B`, `${plaintextBytes + 4096 / 8 + 12 + 16} B`,
   ]);
   const workbenchBytes = Buffer.from(envelope, 'base64url').byteLength;
   expect(workbenchBytes).toBe(Buffer.byteLength('An ordinary classroom letter') + 4 + 65 + 12 + 16);
   expect(envelope.length).toBeGreaterThan(workbenchBytes);
   const strength = page.getByRole("row").filter({ hasText: "Classical strength" });
+  await expect(strength.getByRole("rowheader")).toHaveText("Classical strength");
   await expect(strength.getByRole("cell")).toHaveText([
-    "Classical strength", "~128 bits", "~112 bits", "128–192-bit reference bracket",
+    "~128 bits", "~112 bits", "128–192-bit reference bracket",
   ]);
   await expect(page.getByRole("link", { name: "NIST SP 800-57 Part 1 Rev. 5, Table 2" })).toHaveAttribute(
     "href", "https://doi.org/10.6028/NIST.SP.800-57pt1r5",
@@ -119,8 +132,9 @@ test("the benchmark reports its own samples and preserves the learner's letter",
   for (const operation of ["Seal", "Open"]) {
     const row = page.getByRole("row").filter({ hasText: `${operation} time (median, min–max)` });
     const values = await row.getByRole("cell").allTextContents();
-    expect(values).toHaveLength(4);
-    for (const value of values.slice(1)) {
+    await expect(row.getByRole("rowheader")).toHaveText(`${operation} time (median, min–max)`);
+    expect(values).toHaveLength(3);
+    for (const value of values) {
       const fields = /^(\d+\.\d+) ms \((\d+\.\d+)–(\d+\.\d+) ms\)$/.exec(value);
       expect(fields).not.toBeNull();
       const [median, min, max] = fields!.slice(1).map(Number);

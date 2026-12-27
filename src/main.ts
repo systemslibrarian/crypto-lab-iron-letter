@@ -664,7 +664,7 @@ function renderMitmPanel(algo: "ecies" | "rsa2048" | "rsa4096"): string {
       <p id="identity-key-scope" class="text-xs text-zinc-400 mt-3">
         The lab generates fresh ECDH and ECDSA keypairs on each run. The simulated Alice starts with Bob’s trusted identity
         public key for that run. The signature covers Bob’s ECDH public-key bytes. In a deployed protocol, a trusted
-        ${term("PKI", "PKI")} or an authenticated fingerprint comparison can establish that trust. This exercise does
+        ${term("PKI", "PKI")} or a fingerprint comparison over an authenticated channel can establish that trust. This exercise does
         not model how Alice first gets the trusted key or how the parties manage expiration, revocation or key rotation.
       </p>
     </section>
@@ -1345,7 +1345,9 @@ function bindEvents() {
   const openKey = document.querySelector<HTMLInputElement>("#open-privkey")!;
   const openCiphertext = document.querySelector<HTMLTextAreaElement>("#open-ciphertext")!;
   const retireOpenAfterEdit = () => {
-    const hadMissingInput = openKey.hasAttribute("aria-invalid") || openCiphertext.hasAttribute("aria-invalid");
+    // Only guidance about empty fields follows later edits. An unreadable key or
+    // malformed envelope also marks its field invalid, but any edit retires it.
+    const hadMissingInput = document.getElementById("open-result")?.hasAttribute("data-missing-inputs") ?? false;
     clearOpenResult(s);
     if (!hadMissingInput || !showMissingOpenInputs(openKey, openCiphertext)) announce("");
   };
@@ -1826,7 +1828,9 @@ let openRevision = 0;
 function clearOpenResult(s: AlgoState) {
   s.metrics.open = null;
   openRevision++;
-  document.getElementById("open-result")?.classList.add("hidden");
+  const result = document.getElementById("open-result");
+  result?.classList.add("hidden");
+  result?.removeAttribute("data-missing-inputs");
   const plaintext = document.getElementById("open-plaintext");
   if (plaintext) plaintext.textContent = "";
   const key = document.getElementById("open-privkey");
@@ -1853,6 +1857,7 @@ function showMissingOpenInputs(key: HTMLInputElement, envelope: HTMLTextAreaElem
     ? "Enter a private key and a sealed envelope to open."
     : missingKey ? "Enter a private key to open this envelope." : "Enter a sealed envelope to open.";
   showResultMessage(message, true, "Open rejected");
+  document.getElementById("open-result")?.setAttribute("data-missing-inputs", "");
   return missingKey ? key : envelope;
 }
 

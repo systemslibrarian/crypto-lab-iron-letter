@@ -153,6 +153,12 @@ test("5G identity exhibit remains accessible at narrow width", async ({ page }) 
   await expect(page.locator("#suci-last-run")).toContainText("Home network recovered MSIN: 001002086");
   await expect(ephemeral).toHaveText(/^[a-f0-9]{64}$/i);
   await expect(ephemeral).not.toHaveText(firstKey);
+  await expect(page.locator("#suci-last-run")).toContainText(
+    "Subscriber and serving-network authentication are separate protocol checks.",
+  );
+  await expect(page.getByRole("link", { name: /Basin et al/ })).toHaveAttribute(
+    "href", "https://people.inf.ethz.ch/rsasse/pub/5G-CCS18.pdf#page=3",
+  );
   await expect(page.getByText(/Radio unlinkability also depends on the wider protocol/)).toBeVisible();
   await expect(page.getByText(/274012 .* — clear/)).toBeVisible();
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
